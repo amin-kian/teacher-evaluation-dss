@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/live_list.html' import live_list_form, role_select %}
+{% block title %}مدیریت کاربران{% endblock %}
+{% block content %}
+{{ page_header('مدیریت کاربران', 'جست‌وجو و فیلتر حساب‌های سامانه', url_for('admin.new_user', next=current_url()), 'افزودن کاربر') }}
+<div data-live-list>
+{% call live_list_form(url_for('admin.users_list'), query, query or role_filter or status_filter, 'جست‌وجو', 'نام، نام خانوادگی یا کد') %}
+  {{ role_select(role_filter, include_admin=true) }}
+  <div class="field"><label for="status">وضعیت</label><select id="status" name="status"><option value="">همه</option><option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>در انتظار تایید</option><option value="ACTIVE" {% if status_filter == 'ACTIVE' %}selected{% endif %}>فعال</option><option value="REJECTED" {% if status_filter == 'REJECTED' %}selected{% endif %}>ردشده</option><option value="DISABLED" {% if status_filter == 'DISABLED' %}selected{% endif %}>غیرفعال</option></select></div>
+{% endcall %}
+<div class="live-results" data-live-results>{% include 'components/user_results.html' %}</div>
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% from 'components/field.html' import code_field, password_field %}
+{% block title %}ثبت‌نام{% endblock %}
+{% block content %}
+<section class="card auth-card">
+  <h1>درخواست ثبت‌نام</h1>
+  <p class="muted">پس از بررسی و تایید مدیر، می‌توانید وارد سامانه شوید.</p>
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="form-grid" data-submit-guard>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label for="role">نقش</label><select id="role" name="role" data-role-select required><option value="STUDENT" {% if values.get('role', 'STUDENT') == 'STUDENT' %}selected{% endif %}>دانشجو</option><option value="PROFESSOR" {% if values.get('role') == 'PROFESSOR' %}selected{% endif %}>استاد</option></select><small class="help-text">نقش را با دقت انتخاب کنید؛ نوع کد بر اساس این انتخاب بررسی می‌شود.</small></div>
+    <div class="field"><label for="first_name">نام</label><input id="first_name" name="first_name" value="{{ values.get('first_name', '') }}" autocomplete="given-name" aria-describedby="first_name-help first_name-error" {% if field_errors.get('first_name') %}aria-invalid="true"{% endif %} required><small class="help-text" id="first_name-help">حروف فارسی یا انگلیسی، فاصله و نیم‌فاصله؛ بدون عدد.</small>{% if field_errors.get('first_name') %}<small class="field-error" id="first_name-error">{{ field_errors.first_name }}</small>{% endif %}</div>
+    <div class="field"><label for="last_name">نام خانوادگی</label><input id="last_name" name="last_name" value="{{ values.get('last_name', '') }}" autocomplete="family-name" aria-describedby="last_name-help last_name-error" {% if field_errors.get('last_name') %}aria-invalid="true"{% endif %} required><small class="help-text" id="last_name-help">حروف فارسی یا انگلیسی، فاصله و نیم‌فاصله؛ بدون عدد.</small>{% if field_errors.get('last_name') %}<small class="field-error" id="last_name-error">{{ field_errors.last_name }}</small>{% endif %}</div>
+    {{ code_field(values.get('code', ''), field_errors.get('code', ''), label='<span data-student-label>شماره دانشجویی</span><span data-professor-label hidden>کد پرسنلی</span>'|safe) }}
+    {{ password_field('password', 'گذرواژه', 'حروف و اعداد انگلیسی و علائم ! @ # $ % ^ & * _ - . ? (۶ تا ۶۴ نویسه). صفحه‌کلید را روی انگلیسی بگذارید.', field_errors.get('password', '')) }}
+    {{ password_field('confirm_password', 'تکرار گذرواژه', 'حروف و اعداد انگلیسی و علائم ! @ # $ % ^ & * _ - . ? (۶ تا ۶۴ نویسه). صفحه‌کلید را روی انگلیسی بگذارید.', field_errors.get('confirm_password', '')) }}
+    <button class="button button-primary" type="submit">ارسال درخواست ثبت‌نام</button>
+  </form>
+  <p class="auth-footer"><a href="{{ url_for('auth.login') }}">بازگشت به ورود</a></p>
+</section>
+{% endblock %}

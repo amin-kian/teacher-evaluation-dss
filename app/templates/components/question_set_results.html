@@ -1,0 +1,27 @@
+{% from 'components/empty_state.html' import empty_state %}
+{% from 'components/pagination.html' import pagination %}
+{% from 'components/badge.html' import badge %}
+{% set filters = dict(q=query or none, status=status_filter or none, page=page if page > 1 else none) %}
+<div data-live-fragment data-page="{{ page }}">
+  <p class="results-count" data-result-count>{{ total|persian_digits }} مجموعه سؤالات پیدا شد.</p>
+  {% if rows %}
+  <div class="table-wrap"><table><thead><tr><th>عنوان</th><th>نسخه</th><th>تعداد سؤال‌های فعال</th><th>تعداد ارزشیابی‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+  {% for question_set, question_count, evaluation_count in rows %}
+  <tr>
+    <td data-label="عنوان">{{ question_set.title }}{% if question_set.description %}<br><small class="muted">{{ question_set.description }}</small>{% endif %}</td>
+    <td data-label="نسخه" class="ltr" dir="ltr">{{ question_set.version }}</td>
+    <td data-label="تعداد سؤال‌های فعال">{{ question_count|persian_digits }}</td>
+    <td data-label="تعداد ارزشیابی‌ها">{{ evaluation_count|persian_digits }}</td>
+    <td data-label="وضعیت">{{ badge(status_labels.get(question_set.status, question_set.status), status_badges.get(question_set.status, 'INACTIVE')) }}</td>
+    <td data-label="عملیات"><div class="actions">
+      <a class="button button-secondary button-small" href="{{ url_for('evaluation.question_set_detail', set_id=question_set.id, next=current_url()) }}">سؤال‌ها</a>
+      {% if question_set.status == 'DRAFT' %}
+      <a class="button button-secondary button-small" href="{{ url_for('evaluation.question_set_edit', set_id=question_set.id, next=current_url()) }}">ویرایش</a>
+      {% endif %}
+    </div></td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  {{ pagination(page, page_count, 'evaluation.question_sets_list', dict(q=query or none, status=status_filter or none)) }}
+  {% else %}{{ empty_state('مجموعه سؤالاتی پیدا نشد', 'عبارت جست‌وجو یا فیلتر وضعیت را تغییر دهید.') }}{% endif %}
+</div>

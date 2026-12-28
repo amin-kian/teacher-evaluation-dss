@@ -1,0 +1,3 @@
+{% macro card(title='', extra='') -%}
+<section class="card {{ extra }}">{% if title %}<h2>{{ title }}</h2>{% endif %}{{ caller() }}</section>
+{%- endmacro %}

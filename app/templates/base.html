@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %}{% if self.title() %} | {% endif %}سامانه ارزیابی استادان</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    {% block head %}{% endblock %}
+  </head>
+  <body class="{% if not current_user %}is-anonymous{% elif current_user.role == 'ADMIN' %}is-admin{% else %}is-member{% endif %}">
+    {% from 'components/nav_drawer.html' import nav_drawer %}
+    {% set is_admin_shell = current_user and current_user.role == 'ADMIN' %}
+    <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
+    {% if is_admin_shell %}
+    {% from 'components/sidebar.html' import sidebar %}
+    {% from 'components/app_bar.html' import app_bar %}
+    <div class="app-shell">
+      {{ sidebar(current_user_name, role_label, nav_groups) }}
+      <div class="app-body">
+        {{ app_bar(self.title()) }}
+        <main class="app-content" id="main-content">
+    {% else %}
+    {% if current_user %}{% from 'components/topnav.html' import topnav %}{{ topnav(current_user_name, role_label, nav_groups) }}{% endif %}
+    <main class="container {% if not current_user %}auth-container{% endif %}" id="main-content">
+    {% endif %}
+          {% include 'components/flash.html' %}
+          {% block content %}{% endblock %}
+    {% if is_admin_shell %}
+        </main>
+      </div>
+    </div>
+    {% else %}
+    </main>
+    {% endif %}
+    {% if current_user %}{{ nav_drawer(current_user_name, role_label, nav_groups) }}{% endif %}
+    {% include 'components/modal_confirm.html' %}
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/input-guard.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/live-list.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/search-select.js') }}" defer></script>
+    {% block scripts %}{% endblock %}
+  </body>
+</html>

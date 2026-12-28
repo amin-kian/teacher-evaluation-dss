@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}دسترسی غیرمجاز{% endblock %}
+{% block content %}
+  <section class="card narrow">
+    <h1>دسترسی غیرمجاز</h1>
+    <p>شما اجازهٔ مشاهدهٔ این صفحه را ندارید.</p>
+    <a class="button" href="{{ url_for('main.home') }}">بازگشت به صفحه اصلی</a>
+  </section>
+{% endblock %}

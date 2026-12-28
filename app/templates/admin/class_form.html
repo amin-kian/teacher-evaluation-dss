@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/search_select.html' import search_select %}
+{% block title %}{{ 'ویرایش کلاس' if offering else 'افزودن کلاس' }}{% endblock %}
+{% block content %}
+{{ page_header('ویرایش کلاس' if offering else 'افزودن کلاس', 'درس، استاد، نیم‌سال و کد گروه را مشخص کنید. برای کلاس جدید فقط درس‌ها و استادان فعال قابل انتخاب هستند.') }}
+<section class="card form-card">
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="form-grid" data-submit-guard>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    {{ search_select('course_id', 'درس', url_for('academic.api_courses'), values.get('course_id', ''), selected_course.name if selected_course else '', selected_course.course_code if selected_course else '', 'نام یا کد درس را جست‌وجو کنید', 'فقط درس‌های فعال قابل انتخاب هستند؛ درس غیرفعالِ کلاس فعلی در ویرایش حفظ می‌شود.', field_errors.get('course_id', '')) }}
+    {{ search_select('professor_id', 'استاد', url_for('academic.api_professors'), values.get('professor_id', ''), (selected_professor.first_name ~ ' ' ~ selected_professor.last_name) if selected_professor else '', selected_professor.personnel_code if selected_professor else '', 'نام یا کد پرسنلی استاد را جست‌وجو کنید', 'فقط استادان فعال قابل انتخاب هستند؛ استاد فعلی کلاس در ویرایش حفظ می‌شود.', field_errors.get('professor_id', '')) }}
+    <div class="field">
+      <label for="semester_id">نیم‌سال</label>
+      <select id="semester_id" name="semester_id" aria-describedby="semester_id-help semester_id-error" {% if field_errors.get('semester_id') %}aria-invalid="true"{% endif %} required>
+        <option value="">انتخاب نیم‌سال</option>
+        {% for semester in semesters %}<option value="{{ semester.id }}" {% if (values.get('semester_id', '')|string) == (semester.id|string) %}selected{% endif %}>{{ semester.title }}{% if semester.is_active %} (فعال){% endif %}</option>{% endfor %}
+      </select>
+      <small class="help-text" id="semester_id-help">نیم‌سال فعال به‌صورت پیش‌فرض نمایش داده می‌شود.</small>
+      {% if field_errors.get('semester_id') %}<small class="field-error" id="semester_id-error">{{ field_errors.semester_id }}</small>{% endif %}
+    </div>
+    <div class="field">
+      <label for="class_code">کد گروه</label>
+      <input id="class_code" name="class_code" value="{{ values.get('class_code', '') }}" dir="ltr" maxlength="10" data-allow="classcode" data-hint="permanent" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="class_code-help class_code-notice class_code-error" {% if field_errors.get('class_code') %}aria-invalid="true"{% endif %} required>
+      <small class="help-text" id="class_code-help">شماره گروه (مثلاً 01)؛ فقط حروف و اعداد انگلیسی، حداکثر ۱۰ نویسه. ترکیب درس، نیم‌سال و کد گروه باید یکتا باشد.</small>
+      <small class="input-notice" id="class_code-notice" aria-live="polite"></small>
+      {% if field_errors.get('class_code') %}<small class="field-error" id="class_code-error">{{ field_errors.class_code }}</small>{% endif %}
+    </div>
+    <div class="actions"><button class="button button-primary" type="submit">{{ 'ذخیره تغییرات' if offering else 'ایجاد کلاس' }}</button><a class="button button-secondary" href="{{ next_url or url_for('academic.classes_list') }}">انصراف</a></div>
+  </form>
+</section>
+{% endblock %}

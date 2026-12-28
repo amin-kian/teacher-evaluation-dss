@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/live_list.html' import live_list_form, status_select %}
+{% block title %}نیم‌سال‌ها{% endblock %}
+{% block content %}
+{{ page_header('نیم‌سال‌ها', 'نیم‌سال‌ها بر اساس تاریخ شروع (نزولی) مرتب می‌شوند؛ حداکثر یک نیم‌سال می‌تواند فعال باشد.', url_for('academic.semester_new', next=current_url()), 'افزودن نیم‌سال') }}
+<div data-live-list>
+{% call live_list_form(url_for('academic.semesters_list'), query, query or status_filter, 'جست‌وجوی عنوان نیم‌سال', 'عنوان نیم‌سال') %}
+  {{ status_select(status_filter) }}
+{% endcall %}
+<div class="live-results" data-live-results>{% include 'components/semester_results.html' %}</div>
+</div>
+{% endblock %}

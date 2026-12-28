@@ -1,0 +1,27 @@
+{% from 'components/empty_state.html' import empty_state %}
+{% from 'components/pagination.html' import pagination %}
+{% from 'components/badge.html' import badge %}
+{% set filters = dict(q=query or none, department=department_filter or none, status=status_filter or none, page=page if page > 1 else none) %}
+<div data-live-fragment data-page="{{ page }}">
+  <p class="results-count" data-result-count>{{ total|persian_digits }} درس پیدا شد.</p>
+  {% if rows %}
+  <div class="table-wrap"><table><thead><tr><th>نام درس</th><th>کد درس</th><th>گروه آموزشی</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+  {% for course, department in rows %}
+  <tr>
+    <td data-label="نام درس">{{ course.name }}</td>
+    <td data-label="کد درس" class="ltr" dir="ltr">{{ course.course_code }}</td>
+    <td data-label="گروه آموزشی">{{ department.name }}{% if not department.is_active %} {{ badge('گروه غیرفعال', 'INACTIVE') }}{% endif %}</td>
+    <td data-label="وضعیت">{{ badge('فعال' if course.is_active else 'غیرفعال', 'ACTIVE' if course.is_active else 'INACTIVE') }}</td>
+    <td data-label="عملیات"><div class="actions">
+      <a class="button button-secondary button-small" href="{{ url_for('academic.course_edit', course_id=course.id, next=current_url()) }}">ویرایش</a>
+      <form method="post" action="{{ url_for('academic.course_toggle', course_id=course.id, **filters) }}" data-confirm="{{ 'آیا از غیرفعال‌کردن این درس مطمئن هستید؟ کلاس‌های موجود حفظ می‌شوند.' if course.is_active else 'آیا این درس فعال شود؟' }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button-small {{ 'button-danger' if course.is_active else 'button-secondary' }}" type="submit">{{ 'غیرفعال‌کردن' if course.is_active else 'فعال‌کردن' }}</button>
+      </form>
+    </div></td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  {{ pagination(page, page_count, 'academic.courses_list', dict(q=query or none, department=department_filter or none, status=status_filter or none)) }}
+  {% else %}{{ empty_state('درسی پیدا نشد', 'عبارت جست‌وجو یا فیلترها را تغییر دهید.') }}{% endif %}
+</div>

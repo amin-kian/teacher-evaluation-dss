@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% block title %}{{ 'ویرایش پرسشنامه' if question_set else 'پرسشنامه جدید' }}{% endblock %}
+{% block content %}
+{{ page_header('ویرایش پرسشنامه' if question_set else 'پرسشنامه جدید', 'عنوان، شماره نسخه و توضیح مجموعه سؤالات را مشخص کنید؛ سؤال‌ها در صفحه بعد اضافه می‌شوند.') }}
+<section class="card form-card">
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="form-grid" data-submit-guard>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    <div class="field">
+      <label for="title">عنوان</label>
+      <input id="title" name="title" value="{{ values.get('title', '') }}" maxlength="150" aria-describedby="title-help title-error" {% if field_errors.get('title') %}aria-invalid="true"{% endif %} required>
+      <small class="help-text" id="title-help">مثلاً «ارزشیابی استاد» یا «نظرسنجی کلاس مجازی».</small>
+      {% if field_errors.get('title') %}<small class="field-error" id="title-error">{{ field_errors.title }}</small>{% endif %}
+    </div>
+    <div class="field">
+      <label for="version">شماره نسخه</label>
+      <input id="version" name="version" value="{{ values.get('version', '') }}" dir="ltr" maxlength="20" aria-describedby="version-help version-error" {% if field_errors.get('version') %}aria-invalid="true"{% endif %} required>
+      <small class="help-text" id="version-help">ترکیب عنوان و نسخه یکتا است؛ برای تغییر مجموعه منتشرشده، نسخه تازه بسازید.</small>
+      {% if field_errors.get('version') %}<small class="field-error" id="version-error">{{ field_errors.version }}</small>{% endif %}
+    </div>
+    <div class="field">
+      <label for="description">توضیح (اختیاری)</label>
+      <textarea id="description" name="description" maxlength="500">{{ values.get('description', '') }}</textarea>
+    </div>
+    <div class="actions"><button class="button button-primary" type="submit">{{ 'ذخیره تغییرات' if question_set else 'ایجاد پرسشنامه' }}</button><a class="button button-secondary" href="{{ next_url or url_for('evaluation.question_sets_list') }}">انصراف</a></div>
+  </form>
+</section>
+{% endblock %}

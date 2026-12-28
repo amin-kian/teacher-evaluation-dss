@@ -1,0 +1,19 @@
+{% from 'components/empty_state.html' import empty_state %}
+{% from 'components/pagination.html' import pagination %}
+{% set filters = dict(q=query or none, role=role_filter or none, status=status_filter or none, page=page if page > 1 else none) %}
+<div data-live-fragment data-page="{{ page }}">
+  <p class="results-count" data-result-count>{{ total|persian_digits }} کاربر پیدا شد.</p>
+  {% if users %}
+  <div class="table-wrap"><table><thead><tr><th>نام و نام خانوادگی</th><th>نقش</th><th>کد</th><th>وضعیت</th><th>تاریخ ثبت‌نام</th><th>عملیات</th></tr></thead><tbody>
+  {% for user, profile in users %}<tr>
+    <td data-label="نام و نام خانوادگی">{{ (profile.first_name ~ ' ' ~ profile.last_name) if profile else 'مدیر سیستم' }}</td>
+    <td data-label="نقش">{{ {'STUDENT': 'دانشجو', 'PROFESSOR': 'استاد', 'ADMIN': 'مدیر'}[user.role] }}</td>
+    <td data-label="کد" dir="ltr" class="ltr">{{ user.username }}</td>
+    <td data-label="وضعیت">{% from 'components/badge.html' import badge %}{{ badge({'PENDING': 'در انتظار تایید', 'ACTIVE': 'فعال', 'REJECTED': 'ردشده', 'DISABLED': 'غیرفعال'}[user.status], user.status) }}</td>
+    <td data-label="تاریخ ثبت‌نام" dir="ltr" class="ltr">{{ user.registered_at|jalali }}</td>
+    <td data-label="عملیات">{% if user.role != 'ADMIN' %}<div class="actions"><a class="button button-secondary button-small" href="{{ url_for('admin.edit_user', user_id=user.id, next=current_url()) }}">ویرایش</a>{% if user.status == 'ACTIVE' %}<form method="post" action="{{ url_for('admin.change_status', user_id=user.id, **filters) }}" data-confirm="آیا از غیرفعال‌کردن این حساب مطمئن هستید؟"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="DISABLED"><button class="button button-danger button-small" type="submit">غیرفعال‌کردن</button></form>{% elif user.status == 'DISABLED' %}<form method="post" action="{{ url_for('admin.change_status', user_id=user.id, **filters) }}" data-confirm="آیا این حساب فعال شود؟"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="ACTIVE"><button class="button button-secondary button-small" type="submit">فعال‌کردن</button></form>{% endif %}</div>{% else %}—{% endif %}</td>
+  </tr>{% endfor %}
+  </tbody></table></div>
+  {{ pagination(page, page_count, 'admin.users_list', dict(q=query or none, role=role_filter or none, status=status_filter or none)) }}
+  {% else %}{{ empty_state('کاربری پیدا نشد', 'عبارت جست‌وجو یا فیلترها را تغییر دهید؛ یا کاربر تازه‌ای اضافه کنید.') }}{% endif %}
+</div>

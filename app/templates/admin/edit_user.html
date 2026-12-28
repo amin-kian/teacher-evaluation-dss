@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% from 'components/field.html' import code_field, password_field %}
+{% from 'components/page_header.html' import page_header %}
+{% block title %}ویرایش کاربر{% endblock %}
+{% block content %}
+{{ page_header('ویرایش کاربر', 'نام، کد و وضعیت کاربر را ویرایش کنید.') }}
+<section class="card form-card">
+{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+<form method="post" class="form-grid" data-submit-guard data-confirm-status="{{ user.status }}" data-confirm-status-message="وضعیت حساب تغییر می‌کند؛ ادامه می‌دهید؟">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+  <div class="field"><label for="first_name">نام</label><input id="first_name" name="first_name" value="{{ values.get('first_name', '') }}" aria-describedby="first_name-help first_name-error" {% if field_errors.get('first_name') %}aria-invalid="true"{% endif %} required><small class="help-text" id="first_name-help">حروف فارسی یا انگلیسی، فاصله و نیم‌فاصله؛ بدون عدد.</small>{% if field_errors.get('first_name') %}<small class="field-error" id="first_name-error">{{ field_errors.first_name }}</small>{% endif %}</div>
+  <div class="field"><label for="last_name">نام خانوادگی</label><input id="last_name" name="last_name" value="{{ values.get('last_name', '') }}" aria-describedby="last_name-help last_name-error" {% if field_errors.get('last_name') %}aria-invalid="true"{% endif %} required><small class="help-text" id="last_name-help">حروف فارسی یا انگلیسی، فاصله و نیم‌فاصله؛ بدون عدد.</small>{% if field_errors.get('last_name') %}<small class="field-error" id="last_name-error">{{ field_errors.last_name }}</small>{% endif %}</div>
+  {{ code_field(values.get('code', ''), field_errors.get('code', ''), label='شماره دانشجویی' if user.role == 'STUDENT' else 'کد پرسنلی') }}
+  <div class="field"><label for="status">وضعیت حساب</label><select id="status" name="status" required><option value="PENDING" {% if values.get('status') == 'PENDING' %}selected{% endif %}>در انتظار تایید</option><option value="ACTIVE" {% if values.get('status') == 'ACTIVE' %}selected{% endif %}>فعال</option><option value="REJECTED" {% if values.get('status') == 'REJECTED' %}selected{% endif %}>ردشده</option><option value="DISABLED" {% if values.get('status') == 'DISABLED' %}selected{% endif %}>غیرفعال</option></select><small class="help-text">تغییر وضعیت حساب بلافاصله اعمال می‌شود.</small></div>
+  <div class="actions"><button class="button button-primary" type="submit">ذخیره تغییرات</button><a class="button button-secondary" href="{{ next_url or url_for('admin.users_list') }}">بازگشت</a></div>
+</form></section>
+<section class="card form-card password-reset-card"><h2>تغییر گذرواژه</h2><p class="muted">این فرم جداگانه، گذرواژهٔ تازه را برای کاربر ثبت می‌کند.</p><form method="post" action="{{ url_for('admin.change_password', user_id=user.id) }}" class="form-grid" data-submit-guard><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}{{ password_field('password', 'گذرواژهٔ تازه', 'حروف و اعداد انگلیسی و علائم ! @ # $ % ^ & * _ - . ? (۶ تا ۶۴ نویسه). صفحه‌کلید را روی انگلیسی بگذارید.', password_error|default('')) }}<button class="button button-secondary" type="submit">ثبت گذرواژهٔ تازه</button></form></section>
+{% endblock %}

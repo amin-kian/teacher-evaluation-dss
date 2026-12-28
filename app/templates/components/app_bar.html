@@ -1,0 +1,9 @@
+{# Compact bar shown above the administrator content area below 1024px. #}
+{% from 'components/nav_icon.html' import icon %}
+
+{% macro app_bar(title) -%}
+<header class="app-bar">
+  <button class="icon-button app-bar-menu" type="button" aria-label="باز کردن منو" aria-expanded="false" aria-controls="nav-drawer" data-drawer-toggle>{{ icon('menu') }}</button>
+  <span class="app-bar-title">{{ title }}</span>
+</header>
+{%- endmacro %}

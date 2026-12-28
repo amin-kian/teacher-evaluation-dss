@@ -1,0 +1,13 @@
+{# One dashboard summary tile. A tile with a URL renders as a link. #}
+{% from 'components/nav_icon.html' import icon %}
+
+{% macro stat_tile(tile) -%}
+{% set tag = 'a' if tile.url else 'div' %}
+<{{ tag }} class="stat-tile{% if tile.accent %} stat-tile-accent{% endif %}" data-stat-tile="{{ tile.key }}"{% if tile.url %} href="{{ tile.url }}"{% endif %}>
+  <span class="stat-tile-icon" aria-hidden="true">{{ icon(tile.icon) }}</span>
+  <span class="stat-tile-body">
+    <span class="stat-tile-value" data-stat-value>{% if tile.value is string %}{{ tile.value }}{% else %}{{ tile.value|persian_digits }}{% endif %}</span>
+    <span class="stat-tile-label">{{ tile.label }}</span>
+  </span>
+</{{ tag }}>
+{%- endmacro %}

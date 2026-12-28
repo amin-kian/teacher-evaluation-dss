@@ -1,0 +1,13 @@
+{# Large dashboard hub card rendered from one registry item. #}
+{% from 'components/nav_icon.html' import icon %}
+
+{% macro nav_card(item) -%}
+<a class="nav-card{% if item.active %} is-active{% endif %}" href="{{ item.url }}" data-hub-card="{{ item.key }}"{% if item.active %} aria-current="page"{% endif %}>
+  <span class="nav-card-icon" aria-hidden="true">{{ icon(item.icon) }}</span>
+  <span class="nav-card-body">
+    <span class="nav-card-title">{{ item.label }}{% if item.badge %}<span class="badge badge-pending">{{ item.badge|persian_digits }}</span>{% endif %}</span>
+    <span class="nav-card-description">{{ item.description }}</span>
+  </span>
+  <span class="nav-card-arrow" aria-hidden="true">←</span>
+</a>
+{%- endmacro %}

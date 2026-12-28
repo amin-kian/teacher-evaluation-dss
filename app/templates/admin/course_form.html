@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% block title %}{{ 'ویرایش درس' if course else 'افزودن درس' }}{% endblock %}
+{% block content %}
+{{ page_header('ویرایش درس' if course else 'افزودن درس', 'گروه آموزشی، نام و کد یکتای درس را وارد کنید.') }}
+<section class="card form-card">
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="form-grid" data-submit-guard>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    <div class="field">
+      <label for="department_id">گروه آموزشی</label>
+      <select id="department_id" name="department_id" aria-describedby="department_id-help department_id-error" {% if field_errors.get('department_id') %}aria-invalid="true"{% endif %} required>
+        <option value="">انتخاب گروه</option>
+        {% for department in departments %}<option value="{{ department.id }}" {% if (values.get('department_id', '')|string) == (department.id|string) %}selected{% endif %}>{{ department.name }}{% if not department.is_active %} (غیرفعال){% endif %}</option>{% endfor %}
+      </select>
+      <small class="help-text" id="department_id-help">برای درس جدید فقط گروه‌های فعال نمایش داده می‌شوند؛ گروه غیرفعالِ درس فعلی در ویرایش حفظ می‌شود.</small>
+      {% if field_errors.get('department_id') %}<small class="field-error" id="department_id-error">{{ field_errors.department_id }}</small>{% endif %}
+    </div>
+    <div class="field">
+      <label for="name">نام درس</label>
+      <input id="name" name="name" value="{{ values.get('name', '') }}" aria-describedby="name-help name-error" {% if field_errors.get('name') %}aria-invalid="true"{% endif %} required>
+      <small class="help-text" id="name-help">نام درس به فارسی یا انگلیسی؛ فاصله‌های اضافه حذف می‌شوند.</small>
+      {% if field_errors.get('name') %}<small class="field-error" id="name-error">{{ field_errors.name }}</small>{% endif %}
+    </div>
+    <div class="field">
+      <label for="course_code">کد درس</label>
+      <input id="course_code" name="course_code" value="{{ values.get('course_code', '') }}" dir="ltr" maxlength="20" data-allow="academic" data-hint="permanent" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="course_code-help course_code-notice course_code-error" {% if field_errors.get('course_code') %}aria-invalid="true"{% endif %} required>
+      <small class="help-text" id="course_code-help">فقط حروف انگلیسی، اعداد انگلیسی و خط تیره (۲ تا ۲۰ نویسه)؛ کد باید یکتا باشد.</small>
+      <small class="input-notice" id="course_code-notice" aria-live="polite"></small>
+      {% if field_errors.get('course_code') %}<small class="field-error" id="course_code-error">{{ field_errors.course_code }}</small>{% endif %}
+    </div>
+    <div class="actions"><button class="button button-primary" type="submit">{{ 'ذخیره تغییرات' if course else 'ایجاد درس' }}</button><a class="button button-secondary" href="{{ next_url or url_for('academic.courses_list') }}">انصراف</a></div>
+  </form>
+</section>
+{% endblock %}

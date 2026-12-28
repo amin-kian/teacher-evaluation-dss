@@ -1,0 +1,36 @@
+{# Fixed desktop sidebar for the administrator shell (hidden below 1024px). #}
+{% from 'components/nav_icon.html' import icon %}
+{% from 'components/nav_menu.html' import nav_groups_list %}
+
+{% macro sidebar_user_card(user_name, role_label) -%}
+<div class="user-card">
+  <span class="user-avatar" aria-hidden="true">{{ user_name[:1] }}</span>
+  <span class="user-card-text">
+    <span class="user-card-name">{{ user_name }}</span>
+    {% if role_label %}<span class="user-card-role">{{ role_label }}</span>{% endif %}
+  </span>
+</div>
+{%- endmacro %}
+
+{% macro logout_form(extra_class='') -%}
+<form class="inline-form" method="post" action="{{ url_for('auth.logout') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="button button-secondary sidebar-logout{{ ' ' ~ extra_class if extra_class }}" type="submit">{{ icon('log-out') }}<span>خروج</span></button>
+</form>
+{%- endmacro %}
+
+{% macro sidebar(user_name, role_label, groups) -%}
+<aside class="sidebar" id="app-sidebar" aria-label="ناوبری اصلی">
+  <a class="brand sidebar-brand" href="{{ url_for('main.admin_dashboard') }}">
+    {{ icon('graduation-cap', 'brand-icon') }}
+    <span>سامانه ارزیابی استادان</span>
+  </a>
+  <nav class="sidebar-nav" aria-label="منوی اصلی">
+    {{ nav_groups_list(groups, collapsible=true, id_prefix='sidebar') }}
+  </nav>
+  <div class="sidebar-footer">
+    {{ sidebar_user_card(user_name, role_label) }}
+    {{ logout_form() }}
+  </div>
+</aside>
+{%- endmacro %}

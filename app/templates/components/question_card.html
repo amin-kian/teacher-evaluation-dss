@@ -1,0 +1,56 @@
+{# One question of the question-set workspace. Rendered inside the list fragment
+   and returned as `html` by the JSON add endpoint, so it never relies on `loop`. #}
+{% from 'components/badge.html' import badge %}
+<article class="question-card" id="question-{{ question.id }}" data-question-item data-question-id="{{ question.id }}" tabindex="-1">
+  <header class="question-card-head">
+    <span class="badge badge-role" data-question-number>سؤال {{ question.display_order|persian_digits }}</span>
+    <span data-question-status>{{ badge('فعال' if question.is_active else 'غیرفعال', 'ACTIVE' if question.is_active else 'INACTIVE') }}</span>
+    {% if editable %}<span class="question-card-state" data-question-state role="status" aria-live="polite"></span>{% endif %}
+  </header>
+  {% if editable %}
+  <form method="post" action="{{ url_for('evaluation.question_update', question_id=question.id) }}" class="question-edit" data-editor-form="update">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    <div class="field">
+      <label class="visually-hidden" for="question-text-{{ question.id }}">متن سؤال {{ question.display_order|persian_digits }}</label>
+      <textarea id="question-text-{{ question.id }}" name="text" rows="2" maxlength="500" required data-question-text>{{ question.text }}</textarea>
+      <small class="field-error" data-question-error hidden></small>
+    </div>
+    <div class="actions">
+      <button class="button button-primary button-small" type="submit" data-save-card>ذخیره متن</button>
+      <span class="help-text">متن تازه بی‌درنگ ذخیره می‌شود و صفحه بارگذاری دوباره نمی‌شود.</span>
+    </div>
+  </form>
+  {% else %}
+  <p class="question-text">{{ question.text }}</p>
+  {% endif %}
+  <ul class="option-list" aria-label="گزینه‌های پاسخ">
+    {% for option in options %}<li>{{ option.text }} <span class="muted">({{ option.score|persian_digits }})</span></li>{% endfor %}
+  </ul>
+  {% if editable %}
+  <div class="actions question-actions">
+    <form method="post" action="{{ url_for('evaluation.question_move', question_id=question.id) }}" data-editor-form="move" data-direction="up">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="direction" value="up">
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <button class="button button-secondary button-small" type="submit" data-move="up" aria-label="انتقال این سؤال به بالا">بالاتر</button>
+    </form>
+    <form method="post" action="{{ url_for('evaluation.question_move', question_id=question.id) }}" data-editor-form="move" data-direction="down">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="direction" value="down">
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <button class="button button-secondary button-small" type="submit" data-move="down" aria-label="انتقال این سؤال به پایین">پایین‌تر</button>
+    </form>
+    <form method="post" action="{{ url_for('evaluation.question_toggle', question_id=question.id) }}" data-editor-form="toggle">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <button class="button button-small {{ 'button-danger' if question.is_active else 'button-secondary' }}" type="submit" data-toggle-card>{{ 'غیرفعال‌کردن' if question.is_active else 'فعال‌کردن' }}</button>
+    </form>
+    <form method="post" action="{{ url_for('evaluation.question_delete', question_id=question.id) }}" data-editor-form="delete" data-confirm="آیا این سؤال حذف شود؟">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <button class="button button-danger button-small" type="submit">حذف</button>
+    </form>
+  </div>
+  {% endif %}
+</article>

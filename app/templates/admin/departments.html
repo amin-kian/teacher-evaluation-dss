@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/live_list.html' import live_list_form, status_select %}
+{% block title %}گروه‌های آموزشی{% endblock %}
+{% block content %}
+{{ page_header('گروه‌های آموزشی', 'جست‌وجو، فیلتر و مدیریت گروه‌های آموزشی', url_for('academic.department_new', next=current_url()), 'افزودن گروه') }}
+<div data-live-list>
+{% call live_list_form(url_for('academic.departments_list'), query, query or status_filter, 'جست‌وجوی نام یا کد گروه', 'نام یا کد گروه') %}
+  {{ status_select(status_filter) }}
+{% endcall %}
+<div class="live-results" data-live-results>{% include 'components/department_results.html' %}</div>
+</div>
+{% endblock %}

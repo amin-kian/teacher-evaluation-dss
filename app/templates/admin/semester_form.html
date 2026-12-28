@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/jalali_date_select.html' import jalali_date_select %}
+{% block title %}{{ 'ویرایش نیم‌سال' if semester else 'افزودن نیم‌سال' }}{% endblock %}
+{% block content %}
+{{ page_header('ویرایش نیم‌سال' if semester else 'افزودن نیم‌سال', 'تاریخ‌ها را به تقویم جلالی وارد کنید؛ تاریخ پایان باید بعد از تاریخ شروع باشد.') }}
+<section class="card form-card">
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="form-grid" data-submit-guard>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    <div class="field">
+      <label for="title">عنوان نیم‌سال</label>
+      <input id="title" name="title" value="{{ values.get('title', '') }}" aria-describedby="title-help title-error" {% if field_errors.get('title') %}aria-invalid="true"{% endif %} required>
+      <small class="help-text" id="title-help">عنوان باید یکتا باشد؛ برای مثال «نیم‌سال اول ۱۴۰۵-۱۴۰۶».</small>
+      {% if field_errors.get('title') %}<small class="field-error" id="title-error">{{ field_errors.title }}</small>{% endif %}
+    </div>
+    {{ jalali_date_select('start_date', 'تاریخ شروع (جلالی)', values, years, month_names, days, field_errors.get('start_date', '')) }}
+    {{ jalali_date_select('end_date', 'تاریخ پایان (جلالی)', values, years, month_names, days, field_errors.get('end_date', '')) }}
+    <div class="actions"><button class="button button-primary" type="submit">{{ 'ذخیره تغییرات' if semester else 'ایجاد نیم‌سال' }}</button><a class="button button-secondary" href="{{ next_url or url_for('academic.semesters_list') }}">انصراف</a></div>
+  </form>
+</section>
+{% endblock %}

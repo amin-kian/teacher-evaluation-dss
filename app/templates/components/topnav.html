@@ -1,0 +1,24 @@
+{# Top navigation bar for student and professor shells, built from the registry. #}
+{% from 'components/nav_icon.html' import icon %}
+{% from 'components/nav_menu.html' import nav_inline %}
+
+{% macro topnav(user_name, role_label, groups) -%}
+<header class="topnav">
+  <a class="brand topnav-brand" href="{{ url_for('main.home') }}">
+    {{ icon('graduation-cap', 'brand-icon') }}
+    <span>سامانه ارزیابی استادان</span>
+  </a>
+  <button class="icon-button topnav-menu" type="button" aria-label="باز کردن منو" aria-expanded="false" aria-controls="nav-drawer" data-drawer-toggle>{{ icon('menu') }}</button>
+  <nav class="topnav-nav" aria-label="ناوبری اصلی">
+    {{ nav_inline(groups) }}
+  </nav>
+  <div class="topnav-user">
+    <span class="topnav-user-name">{{ user_name }}</span>
+    {% if role_label %}<span class="topnav-role">{{ role_label }}</span>{% endif %}
+    <form class="inline-form" method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-secondary button-small topnav-logout" type="submit">{{ icon('log-out') }}<span>خروج</span></button>
+    </form>
+  </div>
+</header>
+{%- endmacro %}

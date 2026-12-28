@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% from 'components/empty_state.html' import empty_state %}
+{% from 'components/badge.html' import badge %}
+{% from 'components/page_header.html' import page_header %}
+{% block title %}کلاس‌های من{% endblock %}
+{% block content %}
+{{ page_header('کلاس‌های من', 'کلاس‌هایی که در آن‌ها ثبت‌نام فعال دارید، به تفکیک نیم‌سال.') }}
+{% if groups %}
+  {% for group in groups %}
+  <section class="card semester-group">
+    <h2>{{ group.semester.title }}{% if group.semester.is_active %} {{ badge('نیم‌سال فعال', 'ACTIVE') }}{% endif %}</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>درس</th><th>کد درس</th><th>گروه</th><th>استاد</th></tr></thead>
+      <tbody>
+      {% for row in group.classes %}
+      <tr>
+        <td data-label="درس">{{ row.course.name }}{% if not row.offering.is_active %} {{ badge('کلاس غیرفعال', 'INACTIVE') }}{% endif %}{% if not row.course.is_active %} {{ badge('درس غیرفعال', 'INACTIVE') }}{% endif %}</td>
+        <td data-label="کد درس" class="ltr" dir="ltr">{{ row.course.course_code }}</td>
+        <td data-label="گروه" class="ltr" dir="ltr">{{ row.offering.class_code }}</td>
+        <td data-label="استاد">{{ row.professor.first_name }} {{ row.professor.last_name }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endfor %}
+{% else %}
+  {{ empty_state('کلاسی برای نمایش نیست', 'شما در هیچ کلاس فعالی ثبت‌نام نشده‌اید.') }}
+{% endif %}
+{% endblock %}

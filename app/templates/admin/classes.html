@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/live_list.html' import live_list_form, status_select %}
+{% block title %}کلاس‌ها{% endblock %}
+{% block content %}
+{{ page_header('کلاس‌ها', 'جست‌وجو و فیلتر کلاس‌های ارائه‌شده', url_for('academic.class_new', next=current_url()), 'افزودن کلاس') }}
+<div data-live-list>
+{% set is_filtered = query or status_filter or department_filter or request.args.get('semester') %}
+{% call live_list_form(url_for('academic.classes_list'), query, is_filtered, 'جست‌وجوی درس، استاد یا کد گروه', 'نام یا کد درس، نام استاد یا کد گروه') %}
+  <div class="field"><label for="semester">نیم‌سال</label><select id="semester" name="semester"><option value="all" {% if semester_filter == 'all' %}selected{% endif %}>همه نیم‌سال‌ها</option>{% for semester in semesters %}<option value="{{ semester.id }}" {% if (semester_filter|string) == (semester.id|string) %}selected{% endif %}>{{ semester.title }}{% if semester.is_active %} (فعال){% endif %}</option>{% endfor %}</select></div>
+  <div class="field"><label for="department">گروه آموزشی</label><select id="department" name="department"><option value="">همه</option>{% for department in departments %}<option value="{{ department.id }}" {% if (department_filter|string) == (department.id|string) %}selected{% endif %}>{{ department.name }}{% if not department.is_active %} (غیرفعال){% endif %}</option>{% endfor %}</select></div>
+  {{ status_select(status_filter) }}
+{% endcall %}
+<div class="live-results" data-live-results>{% include 'components/class_results.html' %}</div>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% macro jalali_date_select(prefix, label, values, years, month_names, days, error='', disabled=false) -%}
+{% set year_id = prefix ~ '_year' %}
+{% set month_id = prefix ~ '_month' %}
+{% set day_id = prefix ~ '_day' %}
+<fieldset class="date-fieldset">
+  <legend>{{ label }}</legend>
+  <div class="date-selects">
+    <label for="{{ year_id }}"><span>سال</span>
+      <select id="{{ year_id }}" name="{{ year_id }}" {% if error %}aria-invalid="true"{% endif %} {% if disabled %}disabled{% endif %} required>
+        <option value="">سال</option>
+        {% for year in years %}<option value="{{ year }}" {% if (values.get(year_id, '')|string) == (year|string) %}selected{% endif %}>{{ year }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="{{ month_id }}"><span>ماه</span>
+      <select id="{{ month_id }}" name="{{ month_id }}" {% if error %}aria-invalid="true"{% endif %} {% if disabled %}disabled{% endif %} required>
+        <option value="">ماه</option>
+        {% for month_name in month_names %}<option value="{{ loop.index }}" {% if (values.get(month_id, '')|string) == (loop.index|string) %}selected{% endif %}>{{ month_name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="{{ day_id }}"><span>روز</span>
+      <select id="{{ day_id }}" name="{{ day_id }}" {% if error %}aria-invalid="true"{% endif %} {% if disabled %}disabled{% endif %} required>
+        <option value="">روز</option>
+        {% for day in days %}<option value="{{ day }}" {% if (values.get(day_id, '')|string) == (day|string) %}selected{% endif %}>{{ day }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  {% if error %}<small class="field-error" id="{{ prefix }}-error">{{ error }}</small>{% endif %}
+</fieldset>
+{%- endmacro %}

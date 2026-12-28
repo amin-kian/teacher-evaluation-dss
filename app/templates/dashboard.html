@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% from 'components/nav_icon.html' import icon %}
+{% from 'components/stat_tile.html' import stat_tile %}
+{% from 'components/nav_card.html' import nav_card %}
+{% from 'components/empty_state.html' import empty_state %}
+{% block title %}پیشخوان{% endblock %}
+{% block content %}
+<div class="hub" data-hub-role="{{ current_user.role }}">
+
+  <section class="welcome-card hub-hero">
+    <div class="hub-hero-text">
+      <h1>خوش آمدید، {{ welcome_name }}</h1>
+      <p class="muted">{% if current_user.role == 'ADMIN' %}از این پیشخوان بخش‌های مدیریت کاربران و ساختار آموزشی را پیگیری کنید.{% elif current_user.role == 'PROFESSOR' %}وضعیت کلاس‌های خود در نیم‌سال فعال را ببینید.{% else %}کلاس‌هایی که در آن‌ها ثبت‌نام فعال دارید را ببینید.{% endif %}</p>
+      <p class="hub-hero-meta">
+        {% if role_label %}<span class="badge badge-role">{{ role_label }}</span>{% endif %}
+        <span class="hub-date ltr" dir="ltr">{{ today_jalali|persian_digits }}</span>
+      </p>
+    </div>
+  </section>
+
+  {% if current_user.role == 'ADMIN' and semester_warning %}
+  <div class="alert alert-warning hub-warning" role="status" data-semester-warning>
+    {{ icon('alert-triangle') }}
+    <p>هیچ نیم‌سال فعالی تعیین نشده است؛ برای تعریف کلاس و نمایش کلاس‌های نیم‌سال جاری، ابتدا یک نیم‌سال را فعال کنید.</p>
+    <a class="button button-secondary button-small" href="{{ url_for('academic.semesters_list') }}">مدیریت نیم‌سال‌ها</a>
+  </div>
+  {% endif %}
+
+  <section class="hub-section" aria-labelledby="hub-overview-title">
+    <h2 class="hub-section-title" id="hub-overview-title">نگاه کلی</h2>
+    <div class="stat-grid">
+      {% for tile in tiles %}{{ stat_tile(tile) }}{% endfor %}
+    </div>
+  </section>
+
+  {% if nav_quick_actions %}
+  <section class="hub-section" aria-labelledby="hub-actions-title">
+    <h2 class="hub-section-title" id="hub-actions-title">دسترسی سریع</h2>
+    <div class="quick-actions">
+      {% for item in nav_quick_actions %}<a class="button button-primary" href="{{ item.url }}" data-quick-action="{{ item.key }}">{{ icon(item.icon) }}<span>{{ item.label }}</span></a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="hub-section" aria-labelledby="hub-sections-title">
+    <h2 class="hub-section-title" id="hub-sections-title">{% if current_user.role == 'ADMIN' %}بخش‌های سامانه{% else %}بخش‌های من{% endif %}</h2>
+    {% for group in nav_groups %}
+    {% set pages = group.entries|selectattr('kind', 'equalto', 'page')|list %}
+    {% if pages %}
+    <div class="hub-group" data-hub-group="{{ group.key }}">
+      <h3 class="hub-group-title">{{ group.label }}</h3>
+      <div class="hub-cards">
+        {% for item in pages %}{{ nav_card(item) }}{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    {% endfor %}
+    {% if current_user.role != 'ADMIN' and not my_classes_count %}
+    {{ empty_state('کلاسی برای نمایش نیست', 'در نیم‌سال فعال هیچ کلاسی برای شما ثبت نشده است.') }}
+    {% endif %}
+  </section>
+
+</div>
+{% endblock %}

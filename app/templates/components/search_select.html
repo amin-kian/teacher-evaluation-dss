@@ -1,0 +1,17 @@
+{% macro search_select(name, label, endpoint, selected_id='', selected_name='', selected_code='', placeholder='جست‌وجو...', help='', error='') -%}
+<div class="field search-select" data-search-select data-endpoint="{{ endpoint }}" data-field="{{ name }}">
+  <label for="{{ name }}_search">{{ label }}</label>
+  <div class="search-select-combobox">
+    <input id="{{ name }}_search" type="search" role="combobox" aria-expanded="false" aria-controls="{{ name }}-listbox" aria-autocomplete="list" autocomplete="off" placeholder="{{ placeholder }}" value="{{ selected_name if selected_id else '' }}" data-search-select-input {% if error %}aria-invalid="true"{% endif %}>
+    <ul id="{{ name }}-listbox" class="search-select-results" role="listbox" aria-label="{{ label }}" data-search-select-results hidden></ul>
+  </div>
+  <input type="hidden" name="{{ name }}" value="{{ selected_id }}" data-search-select-value>
+  <div class="search-select-selected" data-search-select-selected {% if not selected_id %}hidden{% endif %}>
+    انتخاب‌شده: <span data-search-select-selected-name>{{ selected_name }}</span>
+    <span class="ltr" dir="ltr" data-search-select-selected-code>{{ selected_code }}</span>
+  </div>
+  {% if help %}<small class="help-text">{{ help }}</small>{% endif %}
+  <small class="input-notice" data-search-select-notice aria-live="polite"></small>
+  {% if error %}<small class="field-error" id="{{ name }}-error">{{ error }}</small>{% endif %}
+</div>
+{%- endmacro %}

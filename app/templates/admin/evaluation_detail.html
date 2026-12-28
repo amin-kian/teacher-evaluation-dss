@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/badge.html' import badge %}
+{% block title %}ارزشیابی {{ course.name }} — گروه {{ offering.class_code }}{% endblock %}
+{% block content %}
+{{ page_header(course.name, course.course_code ~ ' — گروه ' ~ offering.class_code, url_for('evaluation.evaluation_edit', evaluation_id=evaluation.id, next=current_url()), 'ویرایش', trail=[('ارزشیابی کلاس‌ها', url_for('evaluation.evaluations_list'))], action_class='button-secondary') }}
+<section class="card">
+  <dl class="meta-grid">
+    <div><dt>استاد</dt><dd>{{ professor.first_name }} {{ professor.last_name }} <span class="ltr" dir="ltr">{{ professor.personnel_code }}</span></dd></div>
+    <div><dt>نیم‌سال</dt><dd>{{ semester.title }}</dd></div>
+    <div><dt>پرسش‌نامه</dt><dd><a href="{{ url_for('evaluation.question_set_detail', set_id=question_set.id) }}">{{ question_set.title }}</a> <span class="ltr" dir="ltr">{{ question_set.version }}</span></dd></div>
+    <div><dt>وضعیت</dt><dd>{{ badge(state_label, state_badge) }}</dd></div>
+    <div><dt>بازه پاسخ‌دهی (تهران)</dt><dd>{{ evaluation.opens_at|tehran }} تا {{ evaluation.closes_at|tehran }}</dd></div>
+    <div><dt>پاسخ‌های ثبت‌شده</dt><dd data-submission-count>{{ submissions|persian_digits }}</dd></div>
+    <div><dt>دانشجویان شرکت‌کننده</dt><dd>{{ participants|persian_digits }}</dd></div>
+  </dl>
+  <div class="actions">
+    {% if can_open %}
+    <form method="post" action="{{ url_for('evaluation.evaluation_open', evaluation_id=evaluation.id) }}" data-confirm="آیا ارزشیابی برای پاسخ‌دهی دانشجویان باز شود؟">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <button class="button button-primary button-small" type="submit">باز کردن</button>
+    </form>
+    {% endif %}
+    {% if can_close %}
+    <form method="post" action="{{ url_for('evaluation.evaluation_close', evaluation_id=evaluation.id) }}" data-confirm="پس از بستن، دانشجویان نمی‌توانند پاسخ جدید ثبت کنند. ادامه می‌دهید؟">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <button class="button button-danger button-small" type="submit">بستن</button>
+    </form>
+    {% endif %}
+    <a class="button button-secondary button-small" href="{{ url_for('evaluation.evaluations_list') }}">بازگشت به فهرست</a>
+  </div>
+</section>
+{% include 'components/evaluation_answers.html' %}
+{% endblock %}

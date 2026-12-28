@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% from 'components/live_list.html' import live_list_form, role_select %}
+{% from 'components/page_header.html' import page_header %}
+{% block title %}تایید ثبت‌نام‌ها{% endblock %}
+{% block content %}
+{{ page_header('درخواست‌های ثبت‌نام', 'درخواست‌های جدید را بررسی و تایید یا رد کنید.', title_badge=pending_approvals_count) }}
+<div data-live-list>
+{% call live_list_form(url_for('admin.approvals'), query, query or role_filter, 'جست‌وجوی نام یا کد', 'نام، نام خانوادگی یا کد') %}
+  {{ role_select(role_filter) }}
+{% endcall %}
+<div class="live-results" data-live-results>{% include 'components/approval_results.html' %}</div>
+</div>
+{% endblock %}

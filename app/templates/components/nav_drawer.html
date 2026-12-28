@@ -1,0 +1,24 @@
+{# Shared off-canvas drawer used by every role below 1024px (admin) / 640px (members). #}
+{% from 'components/nav_icon.html' import icon %}
+{% from 'components/nav_menu.html' import nav_groups_list %}
+{% from 'components/sidebar.html' import sidebar_user_card, logout_form %}
+
+{% macro nav_drawer(user_name, role_label, groups) -%}
+<div class="drawer-overlay" data-drawer-overlay hidden></div>
+<aside class="drawer" id="nav-drawer" role="dialog" aria-modal="true" aria-label="منوی اصلی" tabindex="-1" hidden inert>
+  <div class="drawer-head">
+    <a class="brand drawer-brand" href="{{ url_for('main.home') }}">
+      {{ icon('graduation-cap', 'brand-icon') }}
+      <span>سامانه ارزیابی استادان</span>
+    </a>
+    <button class="icon-button" type="button" aria-label="بستن منو" data-drawer-close>{{ icon('x') }}</button>
+  </div>
+  <nav class="drawer-nav" aria-label="منوی اصلی">
+    {{ nav_groups_list(groups, collapsible=false) }}
+  </nav>
+  <div class="drawer-footer">
+    {{ sidebar_user_card(user_name, role_label) }}
+    {{ logout_form() }}
+  </div>
+</aside>
+{%- endmacro %}

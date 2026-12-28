@@ -1,0 +1,58 @@
+# University Teacher-Evaluation Decision Support System
+
+## Roles and authentication
+- Roles are `ADMIN`, `PROFESSOR`, and `STUDENT`.
+- Students and professors can self-register with their student number or personnel code. New accounts remain pending until an administrator approves them.
+- The student number or personnel code is also the username; there is no separate username field. The administrator account username is `admin`.
+- Passwords are stored as hashes. Statuses are `PENDING`, `ACTIVE`, `REJECTED`, and `DISABLED`.
+
+## Evaluations and scoring
+- Answer options are weak = 1, average = 2, good = 3, and excellent = 4.
+- All questions have equal weight.
+- A student may evaluate each class once. A final submission cannot be edited.
+- Evaluation participation (who took part) and evaluation submissions/answers (what was answered) have no link between them. Submissions do not contain a student ID and store only a date, not a time.
+- A class result is shown only when it has at least 3 submissions.
+- A professor's score is the weighted average of class averages, with each class weighted by its number of submissions.
+
+## Question sets and evaluation lifecycle
+- A question set has a title, a version, an optional description and status `DRAFT`, `PUBLISHED` or `ARCHIVED`. Title+version is unique after normalization; only a `DRAFT` set can be edited, published or deleted; publishing needs at least one active question; `ARCHIVED` is terminal, and a set used by any evaluation can be neither archived nor deleted.
+- A question belongs to one set and stores only its text, active flag and display order. The answer scale is the fixed four options (weak 1, average 2, good 3, excellent 4) and options are never editable. Question texts are normalized on save and must be unique inside their set; a duplicate that differs only in Arabic/Persian letters, digits or spacing is rejected.
+- The draft workspace at `/admin/question-sets/<id>` edits the set in place without reloading the page: add, retitle, toggle, reorder and delete each post to the server and patch only the affected cards. Every mutation is still an ordinary HTML form that works without JavaScript (flash message plus redirect to the card anchor `#question-<id>`). The server validates every request and answers JSON when the caller asks for it (`Accept: application/json` or `X-Requested-With: XMLHttpRequest`): success `{ok: true, question, order, html?}`, failure `{ok: false, errors: {field: message}}` with `400`, and `403` with `errors.status` when the set is no longer a draft.
+- A class evaluation has no draft stage. Its stored status is only `OPEN` or `CLOSED` and the visible state is derived at read time: `CLOSED` when the status is `CLOSED` or the closing moment has passed, `SCHEDULED` when the status is `OPEN` but `opens_at` is still in the future, otherwise `OPEN`. Nothing persists the derived state.
+- Creating an evaluation (single or bulk) always creates it `OPEN`. The create form offers «همین الان» (the window starts now) or «زمان مشخص» (a Jalali opens/closes window in Tehran time); with «همین الان» the opens selects are disabled client-side and ignored server-side. Bulk creation makes one evaluation per ticked class from the list of classes without an evaluation, skips classes that already have one, and requires an active semester and a published set.
+- An administrator may close an `OPEN` evaluation and reopen a `CLOSED` one only while its window has not ended (`closes_at` in the future) and its question set is still `PUBLISHED` with at least one active question. Students can answer only while the derived state is `OPEN`. Once submissions exist, the class and the question set are locked while the window stays editable.
+- The evaluation list filters by derived state (`SCHEDULED`, `OPEN`, `CLOSED`) and by semester and updates live; the administrator dashboard shows open and scheduled evaluation tiles and the published question-set count, with no draft-evaluation tile.
+
+## Interface
+- The UI is in Persian, uses right-to-left layout, and displays Jalali dates.
+- Navigation for every role comes from one registry (`app/navigation.py`): admins get a fixed RTL sidebar (groups «کاربران», «ساختار آموزشی» and «ارزشیابی») with a shared off-canvas drawer on narrow screens; students and professors get a top navigation bar plus the same drawer. The current page is marked with `aria-current="page"` and the pending-registrations item shows the live pending count.
+- Each role has one dashboard hub that reuses the registry: greeting with the user's name, role badge and Jalali date, summary tiles, quick actions for items flagged as quick actions, one card per section, and a warning for admins when no semester is active.
+- The question workspace (`admin/question_set_detail.html` plus `components/question_card.html`/`question_list.html` and `app/static/js/question_set_editor.js`) is the one *workspace* page type: it loads once, patches individual question cards through `fetch`, shows the unsaved-change count in a status bar, and asks through the shared dialog whether to save, discard or stay before leaving the page or submitting publish/archive/delete. Every other administrative page stays a plain form page. Server-side rendering stays the source of truth in both cases; the script only reuses the HTML the server returns for a new card.
+
+## Academic structure and enrollment
+- Administrators manage departments, courses, semesters, class offerings, and enrollments. Nothing is hard-deleted: departments, courses, semesters, and classes use `is_active`; enrollment removal sets `Enrollment.status` to `DROPPED` and can be restored.
+- Departments have a unique normalized name and code; courses belong to a department and have a unique normalized code; semesters have a unique normalized title and strict Jalali start/end dates, with at most one active semester at a time.
+- A class offering is (course, professor, semester, class_code) and is unique on (course, semester, class_code). Only active courses and ACTIVE professors are selectable for new classes; existing values remain valid on edit.
+- Admin lists use the shared live-list component (search, filters, pagination, `?partial=1` fragments, no Apply/Search button). Class offerings default to the active semester filter with an all-semesters option.
+- Class rosters support single and bulk enrollment, reactivation of dropped enrollments without duplicate (student, class) rows, active/dropped filtering, and live active-student counts.
+- Students and professors have read-only «کلاس‌های من» pages grouped by semester, with active-semester-first ordering and empty states.
+
+## Standards
+These standards apply to every current and future feature.
+
+1. Every list page has search, useful filters, pagination at 15 items per page, and a friendly empty state.
+2. Every list has live search and live filters: no Apply/Search button; changes apply automatically.
+3. Student numbers and personnel codes (and therefore student/professor usernames) are 3–20 English digits (`0`–`9`) only, stored as text so leading zeros are preserved. The literal `admin` username is reserved for the administrator account and is the only login exception. Passwords use 6–64 English letters, English digits and `! @ # $ % ^ & * _ - . ?`. Human names allow Persian/English letters, spaces and ZWNJ, but no digits.
+4. Normalize Persian text before storage/search: Arabic `ي` to `ی`, Arabic `ك` to `ک`, trim and collapse spaces. Search additionally normalizes Arabic/Persian digits to English digits and ignores ZWNJ and letter case.
+5. Codes and numbers are displayed LTR, including in RTL pages.
+6. Every form has Persian labels, help text and inline errors, preserves non-secret values after validation errors, prevents double submission, and uses CSRF protection.
+7. Destructive and status-changing actions use a confirmation modal (never `window.confirm`).
+8. Flash messages use one shared success/error/info component.
+9. UI dates are Jalali via `jdatetime`; database dates remain Gregorian.
+10. Pages are responsive down to 360px, keyboard accessible with visible focus/labels, and use sufficient contrast.
+11. Every table cell carries a `data-label` matching its column header so tables stack into cards below 640px; no page scrolls horizontally at 360px.
+12. Role navigation is never duplicated per template: menu entries, drawers and dashboard cards all read from `app/navigation.py`.
+13. Server-side validation is authoritative; JavaScript is convenience only.
+14. Every feature includes tests and the README test checklist is kept current.
+15. JavaScript-enhanced actions must still work as plain form posts (flash message plus redirect), never as script-only endpoints; a JSON response is additive and only returned when the request asks for JSON.
+16. Time-dependent states are derived from stored timestamps when read, never stored as extra status values.

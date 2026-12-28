@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/jalali_date_select.html' import jalali_date_select %}
+{% from 'components/empty_state.html' import empty_state %}
+{% block title %}ایجاد گروهی ارزشیابی{% endblock %}
+{% block content %}
+{{ page_header('ایجاد گروهی ارزشیابی', 'برای کلاس‌های انتخاب‌شده نیم‌سال فعال، یک ارزشیابی با پرسش‌نامه و بازه یکسان ساخته می‌شود.', trail=[('ارزشیابی کلاس‌ها', url_for('evaluation.evaluations_list'))]) }}
+<section class="card">
+  <dl class="meta-grid">
+    <div><dt>نیم‌سال فعال</dt><dd>{% if semester %}{{ semester.title }}{% else %}تعیین نشده{% endif %}</dd></div>
+    <div><dt>کلاس‌های بدون ارزشیابی</dt><dd>{{ uncovered|length|persian_digits }}</dd></div>
+  </dl>
+  <p class="muted">هر کلاس تنها یک ارزشیابی دارد؛ کلاس‌هایی که از قبل ارزشیابی دارند در فهرست زیر نیستند و نادیده گرفته می‌شوند.</p>
+</section>
+<section class="card form-card">
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="form-grid" data-submit-guard>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    <fieldset class="date-fieldset" data-check-list>
+      <legend>کلاس‌ها</legend>
+      {% if uncovered %}
+      <div class="actions">
+        <button class="button button-secondary button-small" type="button" data-select-all-classes>انتخاب همه</button>
+        <span class="muted" data-selection-count role="status" aria-live="polite">{{ (chosen|length if chosen is not none else uncovered|length)|persian_digits }} از {{ uncovered|length|persian_digits }} کلاس انتخاب شد</span>
+      </div>
+      <ul class="class-checklist">
+        {% for offering, course, professor in uncovered %}
+        <li>
+          <label class="check-row">
+            <input type="checkbox" name="class_ids" value="{{ offering.id }}" {% if chosen is none or (offering.id|string) in chosen %}checked{% endif %}>
+            <span>{{ course.name }} — گروه <span class="ltr" dir="ltr">{{ offering.class_code }}</span> — {{ professor.first_name }} {{ professor.last_name }}</span>
+          </label>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if field_errors.get('class_ids') %}<small class="field-error" id="class_ids-error">{{ field_errors.class_ids }}</small>{% endif %}
+      {% else %}
+      {{ empty_state('کلاس بدون ارزشیابی وجود ندارد', 'همه کلاس‌های فعال نیم‌سال فعال ارزشیابی دارند یا نیم‌سال فعالی تعیین نشده است.') }}
+      {% endif %}
+    </fieldset>
+    <div class="field">
+      <label for="question_set_id">پرسش‌نامه</label>
+      <select id="question_set_id" name="question_set_id" aria-describedby="question_set_id-error" {% if field_errors.get('question_set_id') %}aria-invalid="true"{% endif %} required>
+        <option value="">انتخاب پرسش‌نامه</option>
+        {% for question_set in question_sets %}<option value="{{ question_set.id }}" {% if (values.get('question_set_id', '')|string) == (question_set.id|string) %}selected{% endif %}>{{ question_set.title }} — نسخه {{ question_set.version }}</option>{% endfor %}
+      </select>
+      {% if field_errors.get('question_set_id') %}<small class="field-error" id="question_set_id-error">{{ field_errors.question_set_id }}</small>{% endif %}
+    </div>
+    {{ jalali_date_select('opens_date', 'تاریخ شروع (شمسی)', values, years, month_names, days, field_errors.get('opens_date_year', '')) }}
+    <div class="field">
+      <label for="opens_hour">ساعت شروع (تهران)</label>
+      <div class="date-selects">
+        <select id="opens_hour" name="opens_hour" aria-label="ساعت شروع" required>
+          {% for hour in hours %}<option value="{{ hour }}" {% if (values.get('opens_hour', '')|string) == (hour|string) %}selected{% endif %}>{{ '%02d'|format(hour)|persian_digits }}</option>{% endfor %}
+        </select>
+        <select id="opens_minute" name="opens_minute" aria-label="دقیقه شروع" required>
+          {% for minute in minutes %}<option value="{{ minute }}" {% if (values.get('opens_minute', '')|string) == (minute|string) %}selected{% endif %}>{{ '%02d'|format(minute)|persian_digits }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    {{ jalali_date_select('closes_date', 'تاریخ پایان (شمسی)', values, years, month_names, days, field_errors.get('closes_date_year', '')) }}
+    <div class="field">
+      <label for="closes_hour">ساعت پایان (تهران)</label>
+      <div class="date-selects">
+        <select id="closes_hour" name="closes_hour" aria-label="ساعت پایان" required>
+          {% for hour in hours %}<option value="{{ hour }}" {% if (values.get('closes_hour', '')|string) == (hour|string) %}selected{% endif %}>{{ '%02d'|format(hour)|persian_digits }}</option>{% endfor %}
+        </select>
+        <select id="closes_minute" name="closes_minute" aria-label="دقیقه پایان" required>
+          {% for minute in minutes %}<option value="{{ minute }}" {% if (values.get('closes_minute', '')|string) == (minute|string) %}selected{% endif %}>{{ '%02d'|format(minute)|persian_digits }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="actions"><button class="button button-primary" type="submit" {% if not uncovered %}disabled{% endif %}>ایجاد گروهی</button><a class="button button-secondary" href="{{ next_url or url_for('evaluation.evaluations_list') }}">انصراف</a></div>
+  </form>
+</section>
+{% endblock %}

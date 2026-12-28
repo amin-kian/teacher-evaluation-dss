@@ -1,0 +1,35 @@
+{% macro live_list_form(endpoint, query='', active=false, search_label='جست‌وجو', placeholder='') -%}
+<form class="filters card" method="get" action="{{ endpoint }}" data-live-form>
+  <div class="field search-field"><label for="q">{{ search_label }}</label><input id="q" type="search" name="q" value="{{ query }}" placeholder="{{ placeholder }}" data-live-search autocomplete="off"></div>
+  {{ caller() }}
+  <a class="button button-secondary live-clear" href="{{ endpoint }}" data-live-clear {% if not active %}hidden{% endif %}>پاک کردن فیلترها</a>
+</form>
+<div class="live-progress" data-live-progress aria-hidden="true"></div>
+<div class="visually-hidden" data-live-announcer aria-live="polite" aria-atomic="true"></div>
+{%- endmacro %}
+
+{% macro role_select(value, include_admin=false) -%}
+<div class="field">
+  <label for="role">نقش</label>
+  <select id="role" name="role">
+    <option value="">همه</option>
+    <option value="STUDENT" {% if value == 'STUDENT' %}selected{% endif %}>دانشجو</option>
+    <option value="PROFESSOR" {% if value == 'PROFESSOR' %}selected{% endif %}>استاد</option>
+    {% if include_admin %}<option value="ADMIN" {% if value == 'ADMIN' %}selected{% endif %}>مدیر</option>{% endif %}
+  </select>
+</div>
+{%- endmacro %}
+
+{% macro select_filter(name, label, options, value='', all_label='همه') -%}
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  <select id="{{ name }}" name="{{ name }}">
+    <option value="">{{ all_label }}</option>
+    {% for option_value, option_label in options %}<option value="{{ option_value }}" {% if (value|string) == (option_value|string) %}selected{% endif %}>{{ option_label }}</option>{% endfor %}
+  </select>
+</div>
+{%- endmacro %}
+
+{% macro status_select(value, label='وضعیت') -%}
+{{ select_filter('status', label, [('ACTIVE', 'فعال'), ('INACTIVE', 'غیرفعال')], value) }}
+{%- endmacro %}

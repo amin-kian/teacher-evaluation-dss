@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/jalali_date_select.html' import jalali_date_select %}
+{% block title %}{{ 'ویرایش ارزشیابی' if record else 'ارزشیابی جدید' }}{% endblock %}
+{% block content %}
+{{ page_header('ویرایش ارزشیابی' if record else 'ارزشیابی جدید', 'کلاس، پرسش‌نامه و بازه پاسخ‌دهی به وقت تهران (تاریخ شمسی) را مشخص کنید.', trail=[('ارزشیابی کلاس‌ها', url_for('evaluation.evaluations_list'))]) }}
+<section class="card form-card">
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  {% if locked %}<div class="alert alert-info" role="status">{{ locked_message }} بازه زمانی همچنان قابل ویرایش است.</div>{% endif %}
+  <form method="post" class="form-grid" data-submit-guard {% if not record %}data-start-mode-form{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    <div class="field">
+      <label for="class_offering_id">کلاس</label>
+      <select id="class_offering_id" name="class_offering_id" aria-describedby="class_offering_id-error" {% if locked %}disabled aria-disabled="true"{% endif %} {% if field_errors.get('class_offering_id') %}aria-invalid="true"{% endif %} required>
+        <option value="">انتخاب کلاس</option>
+        {% for offering, course, professor, semester in classes %}<option value="{{ offering.id }}" {% if (values.get('class_offering_id', '')|string) == (offering.id|string) %}selected{% endif %}>{{ course.name }} — گروه {{ offering.class_code }} — {{ professor.first_name }} {{ professor.last_name }} — {{ semester.title }}</option>{% endfor %}
+      </select>
+      <small class="help-text" id="class_offering_id-help">هر کلاس تنها یک ارزشیابی دارد؛ کلاس‌های دارای ارزشیابی در این فهرست نیستند.</small>
+      {% if field_errors.get('class_offering_id') %}<small class="field-error" id="class_offering_id-error">{{ field_errors.class_offering_id }}</small>{% endif %}
+    </div>
+    <div class="field">
+      <label for="question_set_id">پرسش‌نامه</label>
+      <select id="question_set_id" name="question_set_id" aria-describedby="question_set_id-error" {% if locked %}disabled aria-disabled="true"{% endif %} {% if field_errors.get('question_set_id') %}aria-invalid="true"{% endif %} required>
+        <option value="">انتخاب پرسش‌نامه</option>
+        {% for question_set in question_sets %}<option value="{{ question_set.id }}" {% if (values.get('question_set_id', '')|string) == (question_set.id|string) %}selected{% endif %}>{{ question_set.title }} — نسخه {{ question_set.version }}{% if question_set.status != 'PUBLISHED' %} ({{ question_set.status }}){% endif %}</option>{% endfor %}
+      </select>
+      <small class="help-text" id="question_set_id-help">فقط پرسش‌نامه‌های منتشرشده قابل انتخاب هستند.</small>
+      {% if field_errors.get('question_set_id') %}<small class="field-error" id="question_set_id-error">{{ field_errors.question_set_id }}</small>{% endif %}
+    </div>
+    {% set now_selected = (not record) and start_now %}
+    {% if not record %}
+    <div class="field">
+      <fieldset class="date-fieldset">
+        <legend>شروع پاسخ‌دهی</legend>
+        <div class="radio-group">
+          <label><input type="radio" name="start_mode" value="now" {% if now_selected %}checked{% endif %} required> همین الان</label>
+          <label><input type="radio" name="start_mode" value="scheduled" {% if not now_selected %}checked{% endif %}> زمان مشخص</label>
+        </div>
+        <small class="help-text">با «همین الان» ارزشیابی بی‌درنگ برای دانشجویان باز می‌شود؛ با «زمان مشخص» از تاریخ و ساعت زیر آغاز می‌شود.</small>
+      </fieldset>
+    </div>
+    {% endif %}
+    <div class="form-grid" data-opens-window {% if now_selected %}hidden{% endif %}>
+      {{ jalali_date_select('opens_date', 'تاریخ شروع (شمسی)', values, years, month_names, days, field_errors.get('opens_date_year', ''), now_selected) }}
+      <div class="field">
+        <label for="opens_hour">ساعت شروع (تهران)</label>
+        <div class="date-selects">
+          <select id="opens_hour" name="opens_hour" aria-label="ساعت شروع" {% if field_errors.get('opens_hour') %}aria-invalid="true"{% endif %} {% if now_selected %}disabled{% endif %} required>
+            {% for hour in hours %}<option value="{{ hour }}" {% if (values.get('opens_hour', '')|string) == (hour|string) %}selected{% endif %}>{{ '%02d'|format(hour)|persian_digits }}</option>{% endfor %}
+          </select>
+          <select id="opens_minute" name="opens_minute" aria-label="دقیقه شروع" {% if now_selected %}disabled{% endif %} required>
+            {% for minute in minutes %}<option value="{{ minute }}" {% if (values.get('opens_minute', '')|string) == (minute|string) %}selected{% endif %}>{{ '%02d'|format(minute)|persian_digits }}</option>{% endfor %}
+          </select>
+        </div>
+        {% if field_errors.get('opens_hour') %}<small class="field-error" id="opens_hour-error">{{ field_errors.opens_hour }}</small>{% endif %}
+      </div>
+    </div>
+    {{ jalali_date_select('closes_date', 'تاریخ پایان (شمسی)', values, years, month_names, days, field_errors.get('closes_date_year', '')) }}
+    <div class="field">
+      <label for="closes_hour">ساعت پایان (تهران)</label>
+      <div class="date-selects">
+        <select id="closes_hour" name="closes_hour" aria-label="ساعت پایان" {% if field_errors.get('closes_hour') %}aria-invalid="true"{% endif %} required>
+          {% for hour in hours %}<option value="{{ hour }}" {% if (values.get('closes_hour', '')|string) == (hour|string) %}selected{% endif %}>{{ '%02d'|format(hour)|persian_digits }}</option>{% endfor %}
+        </select>
+        <select id="closes_minute" name="closes_minute" aria-label="دقیقه پایان" required>
+          {% for minute in minutes %}<option value="{{ minute }}" {% if (values.get('closes_minute', '')|string) == (minute|string) %}selected{% endif %}>{{ '%02d'|format(minute)|persian_digits }}</option>{% endfor %}
+        </select>
+      </div>
+      {% if field_errors.get('closes_hour') %}<small class="field-error" id="closes_hour-error">{{ field_errors.closes_hour }}</small>{% endif %}
+      {% if field_errors.get('closes_at') %}<small class="field-error" id="closes_at-error">{{ field_errors.closes_at }}</small>{% endif %}
+    </div>
+    <div class="actions"><button class="button button-primary" type="submit">{{ 'ذخیره تغییرات' if record else 'ایجاد ارزشیابی' }}</button><a class="button button-secondary" href="{{ next_url or url_for('evaluation.evaluations_list') }}">انصراف</a></div>
+  </form>
+</section>
+{% endblock %}

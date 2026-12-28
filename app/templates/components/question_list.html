@@ -1,0 +1,14 @@
+{# Live-list fragment of the question-set workspace: included by the page and
+   served on `?partial=1`. The editor script appends cards, reorders them and
+   falls back to the empty state through the markup below. #}
+{% from 'components/empty_state.html' import empty_state %}
+<div class="question-list-wrap" data-question-list-wrap>
+  <div class="question-list" data-question-list>
+    {% if questions %}
+    {% for question, options in questions %}{% include 'components/question_card.html' %}{% endfor %}
+    {% else %}
+    {{ empty_state('هنوز سؤالی اضافه نشده است', 'برای انتشار مجموعه، حداقل یک سؤال فعال لازم است.') }}
+    {% endif %}
+  </div>
+  {% if editable %}<template data-empty-template>{{ empty_state('هنوز سؤالی اضافه نشده است', 'برای انتشار مجموعه، حداقل یک سؤال فعال لازم است.') }}</template>{% endif %}
+</div>

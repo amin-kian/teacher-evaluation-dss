@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/live_list.html' import live_list_form, status_select, select_filter %}
+{% block title %}درس‌ها{% endblock %}
+{% block content %}
+{{ page_header('درس‌ها', 'جست‌وجو، فیلتر و مدیریت درس‌ها', url_for('academic.course_new', next=current_url()), 'افزودن درس') }}
+<div data-live-list>
+{% call live_list_form(url_for('academic.courses_list'), query, query or department_filter or status_filter, 'جست‌وجوی نام، کد یا گروه درس', 'نام یا کد درس یا نام گروه') %}
+  <div class="field"><label for="department">گروه آموزشی</label><select id="department" name="department"><option value="">همه</option>{% for department in departments %}<option value="{{ department.id }}" {% if (department_filter|string) == (department.id|string) %}selected{% endif %}>{{ department.name }}{% if not department.is_active %} (غیرفعال){% endif %}</option>{% endfor %}</select></div>
+  {{ status_select(status_filter) }}
+{% endcall %}
+<div class="live-results" data-live-results>{% include 'components/course_results.html' %}</div>
+</div>
+{% endblock %}

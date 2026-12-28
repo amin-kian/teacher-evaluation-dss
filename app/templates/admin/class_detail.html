@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/badge.html' import badge %}
+{% from 'components/search_select.html' import search_select %}
+{% from 'components/live_list.html' import live_list_form, select_filter %}
+{% block title %}کلاس {{ course.name }} — گروه {{ offering.class_code }}{% endblock %}
+{% block content %}
+{{ page_header(course.name, course.course_code ~ ' — گروه ' ~ offering.class_code, url_for('academic.class_edit', class_id=offering.id, next=current_url()), 'ویرایش کلاس', action_class='button-secondary') }}
+<section class="card class-summary">
+  <dl class="meta-grid">
+    <div><dt>استاد</dt><dd>{{ professor.first_name }} {{ professor.last_name }} <span class="ltr" dir="ltr">{{ professor.personnel_code }}</span>{% if professor_status != 'ACTIVE' %} {{ badge('استاد غیرفعال', 'INACTIVE') }}{% endif %}</dd></div>
+    <div><dt>نیم‌سال</dt><dd>{{ semester.title }}{% if not semester.is_active %} {{ badge('غیرفعال', 'INACTIVE') }}{% endif %}</dd></div>
+    <div><dt>گروه</dt><dd class="ltr" dir="ltr">{{ offering.class_code }}</dd></div>
+    <div><dt>وضعیت کلاس</dt><dd>{{ badge('فعال' if offering.is_active else 'غیرفعال', 'ACTIVE' if offering.is_active else 'INACTIVE') }}</dd></div>
+    <div><dt>تعداد دانشجویان فعال</dt><dd data-active-student-count>{{ active_count|persian_digits }}</dd></div>
+  </dl>
+</section>
+{% set roster_params = dict(q=query or none, status=status_filter or none, page=page if page > 1 else none) %}
+<div class="split-grid">
+  <section class="card">
+    <h2>افزودن یک دانشجو</h2>
+    <form method="post" action="{{ url_for('academic.enrollment_add', class_id=offering.id, **roster_params) }}" class="form-grid" data-submit-guard>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {{ search_select('student_id', 'دانشجو', url_for('academic.api_students'), '', '', '', 'نام یا شماره دانشجویی را جست‌وجو کنید', 'فقط دانشجویان فعال قابل انتخاب هستند.') }}
+      <div class="actions"><button class="button button-primary" type="submit">افزودن به کلاس</button></div>
+    </form>
+  </section>
+  <section class="card">
+    <h2>افزودن گروهی دانشجویان</h2>
+    <form method="post" action="{{ url_for('academic.enrollment_bulk', class_id=offering.id, **roster_params) }}" class="form-grid" data-submit-guard>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="codes">شماره‌های دانشجویی</label>
+        <textarea id="codes" name="codes" dir="ltr" placeholder="40001&#10;40002, 40003، 40004" aria-describedby="codes-help"></textarea>
+        <small class="help-text" id="codes-help">شماره‌ها را با خط جدید، فاصله، ویرگول انگلیسی یا فارسی جدا کنید. ارقام فارسی و عربی به انگلیسی تبدیل می‌شوند.</small>
+      </div>
+      <div class="actions"><button class="button button-secondary" type="submit">افزودن گروهی</button></div>
+    </form>
+  </section>
+</div>
+<div data-live-list>
+{% call live_list_form(url_for('academic.class_detail', class_id=offering.id), query, query or status_filter, 'جست‌وجوی نام یا شماره دانشجو', 'نام یا شماره دانشجویی') %}
+  {{ select_filter('status', 'وضعیت ثبت‌نام', [('ACTIVE', 'فعال'), ('DROPPED', 'حذف‌شده')], status_filter) }}
+{% endcall %}
+<div class="live-results" data-live-results>{% include 'components/roster_results.html' %}</div>
+</div>
+{% endblock %}

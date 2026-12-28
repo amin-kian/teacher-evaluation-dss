@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% block title %}{{ 'ویرایش گروه' if department else 'افزودن گروه' }}{% endblock %}
+{% block content %}
+{{ page_header('ویرایش گروه آموزشی' if department else 'افزودن گروه آموزشی', 'نام و کد گروه را وارد کنید. کد به حروف بزرگ انگلیسی تبدیل می‌شود.') }}
+<section class="card form-card">
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="form-grid" data-submit-guard>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    <div class="field">
+      <label for="name">نام گروه</label>
+      <input id="name" name="name" value="{{ values.get('name', '') }}" aria-describedby="name-help name-error" {% if field_errors.get('name') %}aria-invalid="true"{% endif %} required>
+      <small class="help-text" id="name-help">حروف فارسی یا انگلیسی، فاصله و نیم‌فاصله؛ نام باید یکتا باشد.</small>
+      {% if field_errors.get('name') %}<small class="field-error" id="name-error">{{ field_errors.name }}</small>{% endif %}
+    </div>
+    <div class="field">
+      <label for="code">کد گروه</label>
+      <input id="code" name="code" value="{{ values.get('code', '') }}" dir="ltr" maxlength="20" data-allow="academic" data-hint="permanent" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="code-help code-notice code-error" {% if field_errors.get('code') %}aria-invalid="true"{% endif %} required>
+      <small class="help-text" id="code-help">فقط حروف انگلیسی، اعداد انگلیسی و خط تیره (۲ تا ۲۰ نویسه).</small>
+      <small class="input-notice" id="code-notice" aria-live="polite"></small>
+      {% if field_errors.get('code') %}<small class="field-error" id="code-error">{{ field_errors.code }}</small>{% endif %}
+    </div>
+    <div class="actions"><button class="button button-primary" type="submit">{{ 'ذخیره تغییرات' if department else 'ایجاد گروه' }}</button><a class="button button-secondary" href="{{ next_url or url_for('academic.departments_list') }}">انصراف</a></div>
+  </form>
+</section>
+{% endblock %}

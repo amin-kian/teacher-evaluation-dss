@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% from 'components/field.html' import password_field %}
+{% block title %}ورود{% endblock %}
+{% block content %}
+<section class="card auth-card">
+  <div class="brand-mark" aria-hidden="true">✦</div>
+  <h1>ورود به سامانه</h1>
+  <p class="muted">برای ادامه، کد کاربری و گذرواژهٔ خود را وارد کنید.</p>
+  <form method="post" action="{{ url_for('auth.login') }}" class="form-grid" data-submit-guard>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label for="code">نام کاربری</label><input id="code" name="code" type="text" value="{{ username }}" dir="ltr" data-allow="username" data-hint="on-error" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username" aria-describedby="code-notice" required autofocus><small class="input-notice" id="code-notice" aria-live="polite"></small></div>
+    {{ password_field('password', 'گذرواژه', autocomplete='current-password', hint='on-error') }}
+    <button class="button button-primary" type="submit">ورود</button>
+  </form>
+  <p class="auth-footer">حساب ندارید؟ <a href="{{ url_for('auth.register') }}">ثبت‌نام دانشجو یا استاد</a></p>
+</section>
+{% endblock %}

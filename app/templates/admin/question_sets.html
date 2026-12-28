@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/live_list.html' import live_list_form, select_filter %}
+{% block title %}پرسشنامه‌ها{% endblock %}
+{% block content %}
+{{ page_header('پرسشنامه‌ها', 'ساخت مجموعه سؤالات ارزشیابی؛ مجموعه منتشرشده در ارزشیابی‌ها قابل انتخاب است.', url_for('evaluation.question_set_new', next=current_url()), 'پرسشنامه جدید') }}
+<div data-live-list>
+{% set is_filtered = query or status_filter %}
+{% call live_list_form(url_for('evaluation.question_sets_list'), query, is_filtered, 'جست‌وجوی عنوان یا نسخه', 'عنوان مجموعه سؤالات یا نسخه') %}
+  {{ select_filter('status', 'وضعیت', status_options, status_filter, 'همه وضعیت‌ها') }}
+{% endcall %}
+<div class="live-results" data-live-results>{% include 'components/question_set_results.html' %}</div>
+</div>
+{% endblock %}

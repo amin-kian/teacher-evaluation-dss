@@ -1,0 +1,27 @@
+{% from 'components/empty_state.html' import empty_state %}
+{% from 'components/pagination.html' import pagination %}
+{% from 'components/badge.html' import badge %}
+{% set filters = dict(q=query or none, status=status_filter or none, page=page if page > 1 else none) %}
+<div data-live-fragment data-page="{{ page }}">
+  <p class="results-count" data-result-count>{{ total|persian_digits }} گروه پیدا شد.</p>
+  {% if rows %}
+  <div class="table-wrap"><table><thead><tr><th>نام گروه</th><th>کد</th><th>تعداد درس‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+  {% for department, course_count in rows %}
+  <tr>
+    <td data-label="نام گروه">{{ department.name }}</td>
+    <td data-label="کد" class="ltr" dir="ltr">{{ department.code }}</td>
+    <td data-label="تعداد درس‌ها">{{ course_count|persian_digits }}</td>
+    <td data-label="وضعیت">{{ badge('فعال' if department.is_active else 'غیرفعال', 'ACTIVE' if department.is_active else 'INACTIVE') }}</td>
+    <td data-label="عملیات"><div class="actions">
+      <a class="button button-secondary button-small" href="{{ url_for('academic.department_edit', department_id=department.id, next=current_url()) }}">ویرایش</a>
+      <form method="post" action="{{ url_for('academic.department_toggle', department_id=department.id, **filters) }}" data-confirm="{{ 'آیا از غیرفعال‌کردن این گروه مطمئن هستید؟ درس‌ها و کلاس‌های موجود حفظ می‌شوند.' if department.is_active else 'آیا این گروه فعال شود؟' }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button-small {{ 'button-danger' if department.is_active else 'button-secondary' }}" type="submit">{{ 'غیرفعال‌کردن' if department.is_active else 'فعال‌کردن' }}</button>
+      </form>
+    </div></td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  {{ pagination(page, page_count, 'academic.departments_list', dict(q=query or none, status=status_filter or none)) }}
+  {% else %}{{ empty_state('گروهی پیدا نشد', 'عبارت جست‌وجو یا فیلتر وضعیت را تغییر دهید.') }}{% endif %}
+</div>

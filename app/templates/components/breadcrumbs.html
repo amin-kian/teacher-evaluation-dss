@@ -1,0 +1,26 @@
+{# Breadcrumb trail and header back button built from the nav registry. #}
+{% from 'components/nav_icon.html' import icon %}
+
+{% macro breadcrumbs(items) -%}
+<nav class="breadcrumbs" aria-label="مسیر صفحه">
+  <ol>
+    {% for label, href in items %}
+    <li>{% if href %}<a href="{{ href }}">{{ label }}</a>{% else %}<span{% if loop.last %} aria-current="page"{% endif %}>{{ label }}</span>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</nav>
+{%- endmacro %}
+
+{% macro back_button(url, label='بازگشت') -%}
+<a class="back-button" href="{{ url }}" data-back-link>{{ icon('arrow-right', 'back-button-icon') }}<span>{{ label }}</span></a>
+{%- endmacro %}
+
+{# Breadcrumb trail plus the single safe back button of the page header. #}
+{% macro page_nav(items, back_url='', back_label='بازگشت') -%}
+{% if items or back_url %}
+<div class="page-nav">
+  {% if items %}{{ breadcrumbs(items) }}{% endif %}
+  {% if back_url %}{{ back_button(back_url, back_label) }}{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}

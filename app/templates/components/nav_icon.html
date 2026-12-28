@@ -1,0 +1,4 @@
+{# Inline sprite icon: decorative only, so it is always aria-hidden. #}
+{% macro icon(name, extra_class='') -%}
+<svg class="icon{{ ' ' ~ extra_class if extra_class }}" width="20" height="20" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='icons/sprite.svg') }}#icon-{{ name }}"></use></svg>
+{%- endmacro %}

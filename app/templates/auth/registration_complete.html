@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block title %}درخواست ثبت شد{% endblock %}
+{% block content %}
+<section class="card auth-card success-card"><span class="success-mark" aria-hidden="true">✓</span><h1>درخواست شما ثبت شد</h1><p>ثبت‌نام شما انجام شد و پس از تایید مدیر می‌توانید وارد شوید.</p><a class="button button-primary" href="{{ url_for('auth.login') }}">رفتن به صفحهٔ ورود</a></section>
+{% endblock %}

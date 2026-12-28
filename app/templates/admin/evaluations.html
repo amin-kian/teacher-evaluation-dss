@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/live_list.html' import live_list_form, select_filter %}
+{% block title %}ارزشیابی کلاس‌ها{% endblock %}
+{% block content %}
+{{ page_header('ارزشیابی کلاس‌ها', 'هر کلاس یک ارزشیابی دارد؛ پاسخ‌ها بی‌نام ثبت و تنها پس از حداقل ' ~ minimum_submissions|persian_digits ~ ' پاسخ نمایش داده می‌شوند.', url_for('evaluation.evaluation_new', next=current_url()), 'ارزشیابی جدید') }}
+<p><a class="button button-secondary button-small" href="{{ url_for('evaluation.evaluation_bulk', next=current_url()) }}">ایجاد گروهی برای کلاس‌های نیم‌سال فعال</a></p>
+<div data-live-list>
+{% set is_filtered = query or state_filter or semester_filter %}
+{% call live_list_form(url_for('evaluation.evaluations_list'), query, is_filtered, 'جست‌وجوی درس، استاد یا کد گروه', 'نام درس، نام استاد یا کد گروه') %}
+  {{ select_filter('state', 'وضعیت', state_options, state_filter, 'همه وضعیت‌ها') }}
+  <div class="field"><label for="semester">نیم‌سال</label><select id="semester" name="semester"><option value="">همه نیم‌سال‌ها</option>{% for semester in semesters %}<option value="{{ semester.id }}" {% if (semester_filter|string) == (semester.id|string) %}selected{% endif %}>{{ semester.title }}{% if semester.is_active %} (فعال){% endif %}</option>{% endfor %}</select></div>
+{% endcall %}
+<div class="live-results" data-live-results>{% include 'components/evaluation_results.html' %}</div>
+</div>
+{% endblock %}

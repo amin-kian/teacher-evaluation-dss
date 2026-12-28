@@ -1,0 +1,47 @@
+{# Navigation list rendering shared by the sidebar, the drawer and the top navbar.
+   Everything comes from the registry in app/navigation.py. #}
+{% from 'components/nav_icon.html' import icon %}
+
+{% macro nav_item(item) -%}
+<li class="nav-entry">
+  <a class="nav-item{% if item.active %} is-active{% endif %}" href="{{ item.url }}" data-nav-item="{{ item.key }}"{% if item.active %} aria-current="page"{% endif %}>
+    {{ icon(item.icon, 'nav-item-icon') }}
+    <span class="nav-item-label">{{ item.label }}</span>
+    {% if item.badge %}<span class="badge badge-pending nav-item-badge" aria-label="در انتظار بررسی">{{ item.badge|persian_digits }}</span>{% endif %}
+  </a>
+</li>
+{%- endmacro %}
+
+{% macro nav_groups_list(groups, collapsible=false, id_prefix='nav') -%}
+{% for group in groups %}
+  {% set pages = group.entries|selectattr('kind', 'equalto', 'page')|list %}
+  {% if pages %}
+  {% if collapsible %}
+  <section class="nav-group" data-nav-group="{{ group.key }}" data-nav-group-has-active="{{ 'true' if group.has_active else 'false' }}">
+    <h2 class="nav-group-heading">
+      <button class="nav-group-toggle" type="button" aria-expanded="true" aria-controls="{{ id_prefix }}-group-{{ group.key }}" data-nav-group-toggle>
+        <span>{{ group.label }}</span>
+        {{ icon('chevron-down', 'nav-group-chevron') }}
+      </button>
+    </h2>
+    <ul class="nav-group-items" id="{{ id_prefix }}-group-{{ group.key }}" data-nav-group-items>
+      {% for item in pages %}{{ nav_item(item) }}{% endfor %}
+    </ul>
+  </section>
+  {% else %}
+  <div class="nav-group">
+    <h2 class="nav-group-heading">{{ group.label }}</h2>
+    <ul class="nav-group-items">
+      {% for item in pages %}{{ nav_item(item) }}{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% endif %}
+{% endfor %}
+{%- endmacro %}
+
+{% macro nav_inline(groups) -%}
+<ul class="nav-inline">
+  {% for group in groups %}{% for item in group.entries if item.kind == 'page' %}{{ nav_item(item) }}{% endfor %}{% endfor %}
+</ul>
+{%- endmacro %}

@@ -1,0 +1,3 @@
+{% macro table(headers, rows, sticky=true) -%}
+<div class="table-wrap"><table{% if sticky %} class="table-sticky"{% endif %}><thead><tr>{% for header in headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead><tbody>{{ caller() }}</tbody></table></div>
+{%- endmacro %}

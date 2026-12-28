@@ -1,0 +1,3 @@
+{% macro button(text, variant='primary', type='submit', extra='') -%}
+<button type="{{ type }}" class="button button-{{ variant }} {{ extra }}">{{ text }}</button>
+{%- endmacro %}
