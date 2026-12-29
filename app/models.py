@@ -1,9 +1,10 @@
-from datetime import date, datetime
+from datetime import datetime
+from uuid import uuid4
 
 from sqlalchemy import CheckConstraint, UniqueConstraint, event
 
 from app.extensions import db
-from app.utils.times import utc_now_naive
+from app.utils.times import to_tehran, utc_now, utc_now_naive
 
 
 class Users(db.Model):
@@ -196,24 +197,45 @@ class EvaluationParticipation(db.Model):
 
 
 class EvaluationSubmissions(db.Model):
-    __tablename__ = "evaluation_submissions"
+    """One anonymous answer sheet.
 
-    id = db.Column(db.Integer, primary_key=True)
+    The key is a random UUID stored as text and the table is declared
+    ``WITHOUT ROWID``, so neither the primary key nor the physical row order
+    reveals when a sheet was stored or in which order sheets arrived. The only
+    time information kept is the Asia/Tehran calendar date.
+    """
+
+    __tablename__ = "evaluation_submissions"
+    __table_args__ = {"sqlite_with_rowid": False}
+
+    id = db.Column(
+        db.Text, primary_key=True, nullable=False, default=lambda: uuid4().hex
+    )
     class_evaluation_id = db.Column(
         db.Integer, db.ForeignKey("class_evaluations.id"), nullable=False
     )
-    submitted_on = db.Column(db.Date, nullable=False, default=date.today)
+    # The Tehran calendar date is the only time information kept; the service
+    # always passes it explicitly, the default keeps the column honest for any
+    # other caller instead of storing the server-local date.
+    submitted_on = db.Column(
+        db.Date, nullable=False, default=lambda: to_tehran(utc_now()).date()
+    )
 
 
 class Answers(db.Model):
+    """One chosen option of one anonymous submission (UUID key, no rowid)."""
+
     __tablename__ = "answers"
     __table_args__ = (
         UniqueConstraint("submission_id", "question_id", name="unique_submission_answer"),
+        {"sqlite_with_rowid": False},
     )
 
-    id = db.Column(db.Integer, primary_key=True)
+    id = db.Column(
+        db.Text, primary_key=True, nullable=False, default=lambda: uuid4().hex
+    )
     submission_id = db.Column(
-        db.Integer, db.ForeignKey("evaluation_submissions.id"), nullable=False
+        db.Text, db.ForeignKey("evaluation_submissions.id"), nullable=False
     )
     question_id = db.Column(db.Integer, db.ForeignKey("questions.id"), nullable=False)
     answer_option_id = db.Column(db.Integer, db.ForeignKey("answer_options.id"), nullable=False)

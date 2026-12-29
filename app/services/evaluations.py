@@ -26,14 +26,17 @@ from app.models import (
     ClassEvaluations,
     ClassOfferings,
     Courses,
+    Enrollments,
     EvaluationParticipation,
     EvaluationSubmissions,
     Professors,
     QuestionSets,
     Questions,
     Semesters,
+    Students,
 )
 from app.services import question_sets as question_set_service
+from app.services.enrollments import ACTIVE as ENROLLMENT_ACTIVE
 from app.services.errors import ServiceError
 from app.utils.search import build_search_filters
 from app.utils.times import (
@@ -91,6 +94,19 @@ NOT_PARTICIPATING = "این دانشجو در این کلاس ثبت‌نام ف
 ALREADY_PARTICIPATED = "این دانشجو قبلاً در این ارزشیابی شرکت کرده است."
 ANSWER_REQUIRED = "پاسخ همه سؤال‌های فعال الزامی است."
 INVALID_ANSWER = "گزینه انتخاب‌شده برای این سؤال معتبر نیست."
+
+# Student-facing wording: the same rules, told in the second person.
+ALREADY_SUBMITTED = (
+    "شما قبلاً در این ارزشیابی شرکت کرده‌اید و پاسخ نهایی قابل ویرایش نیست."
+)
+ENROLLMENT_REQUIRED = "شما در این کلاس ثبت‌نام فعال ندارید."
+
+# «پاسخ من» column of the student list and its filter.
+PARTICIPATED = "yes"
+UNANSWERED = "no"
+ANSWERED_CHOICES = ((PARTICIPATED, "پاسخ داده‌شده"), (UNANSWERED, "پاسخ داده‌نشده"))
+PARTICIPATED_LABEL = "پاسخ داده‌اید"
+PENDING_LABEL = "پاسخ نداده‌اید"
 
 
 def _submission_count_expression():
@@ -449,15 +465,13 @@ def record_participation(evaluation, student_id):
     return participation
 
 
-def record_submission(evaluation, answers, *, now=None):
-    """Store one anonymous submission: no student id and a date, never a time.
+def _answer_rows(evaluation, answers):
+    """Validate an answer mapping and return ``[(question_id, option_id), ...]``.
 
-    ``answers`` maps question ids to the chosen answer-option ids. The stored
-    date is the Asia/Tehran calendar date of the submission.
+    Every active question of the attached set needs one of its own options; the
+    sheet is rejected as a whole otherwise, so a half-answered submission can
+    never reach the database.
     """
-    moment = as_utc(now) if now is not None else utc_now()
-    if effective_state(evaluation, moment) != OPEN:
-        raise ServiceError(NOT_OPEN, field="answers")
     questions = _active_questions(evaluation.question_set_id)
     if not questions:
         raise ServiceError(
@@ -484,12 +498,10 @@ def record_submission(evaluation, answers, *, now=None):
         if option is None or option.question_id != question.id:
             raise ServiceError(INVALID_ANSWER, field="answers")
         rows.append((question.id, option.id))
-    submission = EvaluationSubmissions(
-        class_evaluation_id=evaluation.id,
-        submitted_on=to_tehran(moment).date(),
-    )
-    db.session.add(submission)
-    db.session.flush()
+    return rows
+
+
+def _store_answers(submission, rows):
     db.session.add_all(
         [
             Answers(
@@ -500,7 +512,82 @@ def record_submission(evaluation, answers, *, now=None):
             for question_id, option_id in rows
         ]
     )
+
+
+def record_submission(evaluation, answers, *, now=None):
+    """Store one anonymous submission: no student id and a date, never a time.
+
+    ``answers`` maps question ids to the chosen answer-option ids. The stored
+    date is the Asia/Tehran calendar date of the submission.
+    """
+    moment = as_utc(now) if now is not None else utc_now()
+    if effective_state(evaluation, moment) != OPEN:
+        raise ServiceError(NOT_OPEN, field="answers")
+    rows = _answer_rows(evaluation, answers)
+    submission = EvaluationSubmissions(
+        class_evaluation_id=evaluation.id,
+        submitted_on=to_tehran(moment).date(),
+    )
+    db.session.add(submission)
+    db.session.flush()
+    _store_answers(submission, rows)
     db.session.commit()
+    return submission
+
+
+def _attends_class(student_id, class_offering_id):
+    """Whether the student has an active enrollment in the class offering."""
+    return (
+        db.session.query(Enrollments.id)
+        .filter(
+            Enrollments.student_id == student_id,
+            Enrollments.class_offering_id == class_offering_id,
+            Enrollments.status == ENROLLMENT_ACTIVE,
+        )
+        .first()
+        is not None
+    )
+
+
+def submit_evaluation(evaluation, student_id, answers, *, now=None):
+    """Answer an evaluation: participation and anonymous sheet, one transaction.
+
+    The participation row (who took part) and the answer sheet (what was
+    answered) are written together, but they still share no column: the sheet
+    carries no student id and the participation row carries no submission id.
+    Both rows are inserted inside a single transaction so a rejected or
+    duplicate submission leaves neither of them behind.
+
+    Returns the anonymous submission. ``ServiceError`` is raised for a closed
+    window, a student who is not actively enrolled, a student who already
+    answered (including a concurrent request that won the unique constraint)
+    and an incomplete answer sheet.
+    """
+    moment = as_utc(now) if now is not None else utc_now()
+    if effective_state(evaluation, moment) != OPEN:
+        raise ServiceError(NOT_OPEN, field="answers")
+    if not _attends_class(student_id, evaluation.class_offering_id):
+        raise ServiceError(ENROLLMENT_REQUIRED, field="answers")
+    if has_participated(evaluation.id, student_id):
+        raise ServiceError(ALREADY_SUBMITTED, field="answers")
+    rows = _answer_rows(evaluation, answers)
+    participation = EvaluationParticipation(
+        student_id=student_id, class_evaluation_id=evaluation.id
+    )
+    submission = EvaluationSubmissions(
+        class_evaluation_id=evaluation.id,
+        submitted_on=to_tehran(moment).date(),
+    )
+    try:
+        db.session.add_all([participation, submission])
+        db.session.flush()
+        _store_answers(submission, rows)
+        db.session.commit()
+    except IntegrityError as error:
+        # A second request from the same student slipped in between the check
+        # and the insert; rolling back also discards the answer sheet.
+        db.session.rollback()
+        raise ServiceError(ALREADY_SUBMITTED, field="answers") from error
     return submission
 
 
@@ -624,8 +711,18 @@ def _evaluation_conditions(*, query="", state="", semester_id=None, now=None):
     return conditions
 
 
-def _evaluation_base_query():
+def _evaluation_joins(query):
+    """Attach the course, professor and semester rows every listing needs."""
     return (
+        query.join(ClassOfferings, ClassEvaluations.class_offering_id == ClassOfferings.id)
+        .join(Courses, ClassOfferings.course_id == Courses.id)
+        .join(Professors, ClassOfferings.professor_id == Professors.id)
+        .join(Semesters, ClassOfferings.semester_id == Semesters.id)
+    )
+
+
+def _evaluation_base_query():
+    return _evaluation_joins(
         db.session.query(
             ClassEvaluations,
             ClassOfferings,
@@ -636,11 +733,15 @@ def _evaluation_base_query():
             _submission_count_expression().label("submission_count"),
             _participation_count_expression().label("participation_count"),
         )
-        .join(ClassOfferings, ClassEvaluations.class_offering_id == ClassOfferings.id)
-        .join(Courses, ClassOfferings.course_id == Courses.id)
-        .join(Professors, ClassOfferings.professor_id == Professors.id)
-        .join(Semesters, ClassOfferings.semester_id == Semesters.id)
-        .join(QuestionSets, ClassEvaluations.question_set_id == QuestionSets.id)
+    ).join(QuestionSets, ClassEvaluations.question_set_id == QuestionSets.id)
+
+
+def _matching_count(conditions):
+    return (
+        _evaluation_joins(db.session.query(func.count(ClassEvaluations.id)))
+        .filter(*conditions)
+        .scalar()
+        or 0
     )
 
 
@@ -656,16 +757,7 @@ def list_evaluations(
     conditions = _evaluation_conditions(
         query=query, state=state, semester_id=semester_id, now=now
     )
-    total = (
-        db.session.query(func.count(ClassEvaluations.id))
-        .join(ClassOfferings, ClassEvaluations.class_offering_id == ClassOfferings.id)
-        .join(Courses, ClassOfferings.course_id == Courses.id)
-        .join(Professors, ClassOfferings.professor_id == Professors.id)
-        .join(Semesters, ClassOfferings.semester_id == Semesters.id)
-        .filter(*conditions)
-        .scalar()
-        or 0
-    )
+    total = _matching_count(conditions)
     page = min(max(page, 1), max((total + per_page - 1) // per_page, 1))
     rows = (
         _evaluation_base_query()
@@ -721,6 +813,201 @@ def get_evaluation(evaluation_id):
         return db.session.get(ClassEvaluations, int(evaluation_id))
     except (TypeError, ValueError):
         return None
+
+
+# ---------------------------------------------------------------------------
+# Student view: evaluations of the classes a student actively attends
+# ---------------------------------------------------------------------------
+
+
+def _enrollment_exists(student_id):
+    """Only a class the student actively attends offers its evaluations."""
+    return (
+        select(Enrollments.id)
+        .where(
+            Enrollments.student_id == student_id,
+            Enrollments.status == ENROLLMENT_ACTIVE,
+            Enrollments.class_offering_id == ClassOfferings.id,
+        )
+        .correlate(ClassOfferings)
+        .exists()
+    )
+
+
+def _participation_exists(student_id):
+    """Whether the student already answered (never which sheet was theirs)."""
+    return (
+        select(EvaluationParticipation.id)
+        .where(
+            EvaluationParticipation.class_evaluation_id == ClassEvaluations.id,
+            EvaluationParticipation.student_id == student_id,
+        )
+        .correlate(ClassEvaluations)
+        .exists()
+    )
+
+
+def _student_conditions(
+    student_id, *, query="", state="", semester_id=None, answered="", now=None
+):
+    conditions = _evaluation_conditions(
+        query=query, state=state, semester_id=semester_id, now=now
+    )
+    conditions.append(_enrollment_exists(student_id))
+    answered = (answered or "").lower()
+    if answered == PARTICIPATED:
+        conditions.append(_participation_exists(student_id))
+    elif answered == UNANSWERED:
+        conditions.append(~_participation_exists(student_id))
+    return conditions
+
+
+def student_row_view(row, participated, *, now=None):
+    """One evaluation as a student sees it: state plus own participation."""
+    evaluation, offering, course, professor, semester, question_set = row[:6]
+    state = effective_state(evaluation, now)
+    return {
+        "evaluation": evaluation,
+        "offering": offering,
+        "course": course,
+        "professor": professor,
+        "semester": semester,
+        "question_set": question_set,
+        "state": state,
+        "state_label": state_label(state),
+        "state_badge": state_badge(state),
+        "participated": bool(participated),
+        "participated_label": PARTICIPATED_LABEL if participated else PENDING_LABEL,
+        "participated_badge": "ACTIVE" if participated else "PENDING",
+        "can_answer": state == OPEN and not participated,
+    }
+
+
+def _student_participated_ids(student_id, evaluation_ids):
+    """Participation flags of the current page in one extra query."""
+    if not evaluation_ids:
+        return set()
+    rows = (
+        db.session.query(EvaluationParticipation.class_evaluation_id)
+        .filter(
+            EvaluationParticipation.student_id == student_id,
+            EvaluationParticipation.class_evaluation_id.in_(evaluation_ids),
+        )
+        .all()
+    )
+    return {evaluation_id for (evaluation_id,) in rows}
+
+
+def list_student_evaluations(
+    student_id,
+    *,
+    query="",
+    state="",
+    semester_id=None,
+    answered="",
+    page=1,
+    per_page=15,
+    now=None,
+):
+    """Evaluations of the student's classes, with search, filters and paging.
+
+    Conditions mirror the administrator list (search over course, professor,
+    semester and group, derived state filter, semester filter, the same page
+    size) plus the student-only rules: only actively attended classes and an
+    optional «پاسخ داده‌ام / نداده‌ام» filter. Returns ``(views, total)``.
+    """
+    conditions = _student_conditions(
+        student_id,
+        query=query,
+        state=state,
+        semester_id=semester_id,
+        answered=answered,
+        now=now,
+    )
+    total = _matching_count(conditions)
+    page = min(max(page, 1), max((total + per_page - 1) // per_page, 1))
+    rows = (
+        _evaluation_joins(
+            db.session.query(
+                ClassEvaluations,
+                ClassOfferings,
+                Courses,
+                Professors,
+                Semesters,
+                QuestionSets,
+            )
+        )
+        .join(QuestionSets, ClassEvaluations.question_set_id == QuestionSets.id)
+        .filter(*conditions)
+        .order_by(
+            ClassEvaluations.closes_at.desc(),
+            ClassEvaluations.id.desc(),
+        )
+        .offset((page - 1) * per_page)
+        .limit(per_page)
+        .all()
+    )
+    answered_ids = _student_participated_ids(student_id, [row[0].id for row in rows])
+    views = [
+        student_row_view(row, row[0].id in answered_ids, now=now) for row in rows
+    ]
+    return views, total
+
+
+def student_evaluation_detail(evaluation_id, student_id, *, now=None):
+    """One evaluation of a class the student attends, with its active questions.
+
+    Returns ``None`` when the evaluation does not exist or belongs to a class the
+    student is not actively enrolled in, so the caller can answer 404 without
+    revealing that another class has an evaluation with that id.
+    """
+    row = (
+        _evaluation_joins(
+            db.session.query(
+                ClassEvaluations,
+                ClassOfferings,
+                Courses,
+                Professors,
+                Semesters,
+                QuestionSets,
+            )
+        )
+        .join(QuestionSets, ClassEvaluations.question_set_id == QuestionSets.id)
+        .filter(
+            ClassEvaluations.id == evaluation_id,
+            _enrollment_exists(student_id),
+        )
+        .first()
+    )
+    if row is None:
+        return None
+    detail = student_row_view(
+        row, has_participated(evaluation_id, student_id), now=now
+    )
+    collected = question_set_service.question_set_detail(
+        detail["evaluation"].question_set_id
+    )
+    pairs = collected[1] if collected else []
+    detail["questions"] = [
+        {"question": question, "options": options}
+        for question, options in pairs
+        if question.is_active
+    ]
+    return detail
+
+
+def student_pending_count(student_id, *, now=None):
+    """Open evaluations of the student's classes that still have no answer."""
+    conditions = _student_conditions(
+        student_id, state=OPEN, answered=UNANSWERED, now=now
+    )
+    return _matching_count(conditions)
+
+
+def student_pending_for_user(user_id, *, now=None):
+    """Pending count of an account; 0 when the account has no student profile."""
+    profile = db.session.query(Students).filter_by(user_id=user_id).first()
+    return student_pending_count(profile.id, now=now) if profile else 0
 
 
 def class_choices(*, include_id=None):

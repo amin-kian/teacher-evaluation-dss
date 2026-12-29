@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import func
 
@@ -28,6 +28,7 @@ from app.services.errors import ServiceError
 from app.services.semesters import create_semester_from_jalali, set_semester_active
 from app.services.users import DuplicateUserCode, create_user
 from app.utils.search import normalize_label
+from app.utils.times import to_tehran, utc_now
 from app.utils.times import utc_now_naive
 
 
@@ -228,7 +229,13 @@ def _ensure_question_set():
 
 
 def _ensure_demo_submissions(evaluation, question_set):
-    """Anonymous submissions so the results panel is visible right away."""
+    """Anonymous demo sheets, plus participation rows for the demo students.
+
+    Participation rows exist so the demo students see both «پاسخ داده‌اید» and
+    «پاسخ نداده‌اید» in their list, while the answer sheets are generated in a
+    separate loop and store no student at all: no column ties one of these demo
+    sheets to the student whose participation row marks the evaluation answered.
+    """
     target = len(DEMO_SUBMISSION_SCORES)
     submitted = (
         db.session.query(func.count(EvaluationSubmissions.id))
@@ -257,27 +264,28 @@ def _ensure_demo_submissions(evaluation, question_set):
         .limit(target)
         .all()
     )
-    wanted = students[submitted:]
-    added = 0
-    for offset, student in enumerate(wanted):
-        pattern = DEMO_SUBMISSION_SCORES[submitted + offset]
-        participated = (
-            db.session.query(EvaluationParticipation.id)
-            .filter_by(
+    participating = {
+        student_id
+        for (student_id,) in db.session.query(EvaluationParticipation.student_id)
+        .filter(EvaluationParticipation.class_evaluation_id == evaluation.id)
+        .all()
+    }
+    for student in students:
+        if len(participating) >= target:
+            break
+        if student.id in participating:
+            continue
+        db.session.add(
+            EvaluationParticipation(
                 student_id=student.id, class_evaluation_id=evaluation.id
             )
-            .first()
         )
-        if participated is None:
-            db.session.add(
-                EvaluationParticipation(
-                    student_id=student.id,
-                    class_evaluation_id=evaluation.id,
-                )
-            )
+        participating.add(student.id)
+    added = 0
+    for pattern in DEMO_SUBMISSION_SCORES[submitted:]:
         submission = EvaluationSubmissions(
             class_evaluation_id=evaluation.id,
-            submitted_on=date.today(),
+            submitted_on=to_tehran(utc_now()).date(),
         )
         db.session.add(submission)
         db.session.flush()

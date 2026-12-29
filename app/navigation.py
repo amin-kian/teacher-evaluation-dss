@@ -14,8 +14,9 @@ form keeps its list highlighted.
 
 from dataclasses import dataclass, field
 
-from flask import current_app, has_request_context, request, url_for
+from flask import current_app, g, has_request_context, request, url_for
 
+from app.services.evaluations import student_pending_for_user
 from app.services.users import pending_count
 
 ADMIN = "ADMIN"
@@ -220,11 +221,34 @@ NAV_GROUPS = (
             ),
         ),
     ),
+    NavGroup(
+        key="student-evaluation",
+        label="ارزشیابی",
+        roles=frozenset({STUDENT}),
+        items=(
+            _item(
+                "student-evaluations",
+                "ارزشیابی‌های من",
+                "ارزشیابی کلاس‌هایی که در آن‌ها ثبت‌نام فعال دارید",
+                "list-checks",
+                "student.evaluations_list",
+                frozenset({STUDENT}),
+                badge="student_pending_evaluations",
+            ),
+        ),
+    ),
 )
+
+
+def student_open_evaluations():
+    """Nav badge: open, still unanswered evaluations of the signed-in student."""
+    user = getattr(g, "current_user", None)
+    return student_pending_for_user(user.id) if user is not None else 0
 
 
 BADGE_PROVIDERS = {
     "pending_approvals": pending_count,
+    "student_pending_evaluations": student_open_evaluations,
 }
 
 

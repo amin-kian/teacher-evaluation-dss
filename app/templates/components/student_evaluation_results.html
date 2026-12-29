@@ -1,0 +1,33 @@
+{% from 'components/empty_state.html' import empty_state %}
+{% from 'components/pagination.html' import pagination %}
+{% from 'components/badge.html' import badge %}
+<div data-live-fragment data-page="{{ page }}">
+  <p class="results-count" data-result-count>{{ total|persian_digits }} ارزشیابی پیدا شد.</p>
+  {% if rows %}
+  <div class="table-wrap"><table><thead><tr><th>درس</th><th>گروه</th><th>استاد</th><th>نیم‌سال</th><th>بازه پاسخ‌دهی</th><th>وضعیت</th><th>پاسخ من</th><th>عملیات</th></tr></thead><tbody>
+  {% for row in rows %}
+  <tr>
+    <td data-label="درس">{{ row.course.name }}</td>
+    <td data-label="گروه" class="ltr" dir="ltr">{{ row.offering.class_code }}</td>
+    <td data-label="استاد">{{ row.professor.first_name }} {{ row.professor.last_name }}</td>
+    <td data-label="نیم‌سال">{{ row.semester.title }}</td>
+    <td data-label="بازه پاسخ‌دهی">{{ row.evaluation.opens_at|tehran }} تا {{ row.evaluation.closes_at|tehran }}</td>
+    <td data-label="وضعیت">{{ badge(row.state_label, row.state_badge) }}</td>
+    <td data-label="پاسخ من">{{ badge(row.participated_label, row.participated_badge) }}</td>
+    <td data-label="عملیات"><div class="actions">
+      {% if row.can_answer %}
+      <a class="button button-primary button-small" href="{{ url_for('student.evaluation_form', evaluation_id=row.evaluation.id) }}">شروع ارزشیابی</a>
+      {% elif row.participated %}
+      <a class="button button-secondary button-small" href="{{ url_for('student.evaluation_done', evaluation_id=row.evaluation.id) }}">مشاهده وضعیت</a>
+      {% elif row.state == 'SCHEDULED' %}
+      <span class="muted">هنوز باز نشده است</span>
+      {% else %}
+      <span class="muted">مهلت پاسخ‌دهی گذشته است</span>
+      {% endif %}
+    </div></td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  {{ pagination(page, page_count, 'student.evaluations_list', dict(q=query or none, state=state_filter or none, answered=answered_filter or none, semester=semester_filter or none)) }}
+  {% else %}{{ empty_state('ارزشیابی‌ای پیدا نشد', 'در کلاس‌های شما ارزشیابی‌ای با این فیلترها نیست؛ فیلترها را پاک کنید یا نیم‌سال دیگری را ببینید.') }}{% endif %}
+</div>

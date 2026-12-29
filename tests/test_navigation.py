@@ -31,6 +31,7 @@ TABLE_TEMPLATES = (
     "components/semester_results.html",
     "components/class_results.html",
     "components/roster_results.html",
+    "components/student_evaluation_results.html",
     "student/classes.html",
     "professor/classes.html",
 )
@@ -199,17 +200,31 @@ def test_registry_splits_pages_from_actions(app, admin):
                 assert item.parent, item.key
 
 
-def test_student_and_professor_registries_only_offer_my_classes(app):
-    for role, endpoint in (
-        ("STUDENT", "/student/classes"),
-        ("PROFESSOR", "/professor/classes"),
-    ):
-        with app.test_request_context("/student"):
-            groups = resolve_navigation(role)
-            assert len(groups) == 1
-            assert [item["url"] for item in groups[0]["entries"]] == [endpoint]
-            assert quick_actions(groups) == []
-            assert groups[0]["entries"][0]["label"] == "کلاس‌های من"
+def test_student_and_professor_registries_only_offer_their_own_pages(app):
+    with app.test_request_context("/student"):
+        student_groups = resolve_navigation("STUDENT")
+        assert [group["key"] for group in student_groups] == [
+            "classes",
+            "student-evaluation",
+        ]
+        assert [item["url"] for item in student_groups[0]["entries"]] == [
+            "/student/classes"
+        ]
+        assert [item["url"] for item in student_groups[1]["entries"]] == [
+            "/student/evaluations"
+        ]
+        assert student_groups[0]["entries"][0]["label"] == "کلاس‌های من"
+        assert student_groups[1]["entries"][0]["label"] == "ارزشیابی‌های من"
+        assert quick_actions(student_groups) == []
+
+    with app.test_request_context("/professor"):
+        professor_groups = resolve_navigation("PROFESSOR")
+        assert len(professor_groups) == 1
+        assert [item["url"] for item in professor_groups[0]["entries"]] == [
+            "/professor/classes"
+        ]
+        assert quick_actions(professor_groups) == []
+        assert professor_groups[0]["entries"][0]["label"] == "کلاس‌های من"
 
 
 def test_registry_items_only_target_their_own_role():
@@ -236,7 +251,11 @@ def test_registry_items_only_target_their_own_role():
         "question-set-new",
         "evaluation-new",
     }
-    assert member_keys == {"student-classes", "professor-classes"}
+    assert member_keys == {
+        "student-classes",
+        "student-evaluations",
+        "professor-classes",
+    }
     assert admin_keys.isdisjoint(member_keys)
 
 
@@ -327,7 +346,7 @@ def test_member_shell_renders_top_navigation_and_drawer(app, admin):
     assert login(client, "40001").status_code == 302
     html = client.get("/student/classes").get_data(as_text=True)
     assert 'class="topnav"' in html
-    assert nav_item_keys(html) == {"student-classes"}
+    assert nav_item_keys(html) == {"student-classes", "student-evaluations"}
     assert active_nav_keys(html) == {"student-classes"}
     assert "دانشجو" in html
 
@@ -452,9 +471,11 @@ def test_member_hubs_show_my_classes_tile_card_and_empty_state(app, admin):
     assert login(students, "40001").status_code == 302
     student_html = students.get("/student").get_data(as_text=True)
     assert 'href="/student/classes"' in student_html
-    assert hub_cards(student_html) == ["student-classes"]
+    assert 'href="/student/evaluations"' in student_html
+    assert hub_cards(student_html) == ["student-classes", "student-evaluations"]
     assert quick_action_keys(student_html) == []
     assert re.search(r"[۰-۹]", tile_value(student_html, "my_classes"))
+    assert re.search(r"[۰-۹]", tile_value(student_html, "pending_evaluations"))
     assert "data-semester-warning" not in student_html
     assert 'class="sidebar"' not in student_html
 
@@ -485,8 +506,10 @@ def test_member_hubs_show_my_classes_tile_card_and_empty_state(app, admin):
     assert login(empty_client, "40099").status_code == 302
     empty_html = empty_client.get("/student").get_data(as_text=True)
     assert tile_value(empty_html, "my_classes") == "۰"
+    assert tile_value(empty_html, "pending_evaluations") == "۰"
     assert "کلاسی برای نمایش نیست" in empty_html
     assert 'href="/student/classes"' in empty_html
+    assert 'href="/student/evaluations"' in empty_html
 
 
 # ---------------------------------------------------------------------------

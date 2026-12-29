@@ -11,8 +11,16 @@
 - All questions have equal weight.
 - A student may evaluate each class once. A final submission cannot be edited.
 - Evaluation participation (who took part) and evaluation submissions/answers (what was answered) have no link between them. Submissions do not contain a student ID and store only a date, not a time.
+- Answer sheets and their answers use random UUID text keys (`uuid4().hex`) in `WITHOUT ROWID` tables, so neither the primary key nor the physical row order reveals when a sheet arrived or in which order sheets were stored. The stored date is the Asia/Tehran calendar date.
 - A class result is shown only when it has at least 3 submissions.
 - A professor's score is the weighted average of class averages, with each class weighted by its number of submissions.
+
+## Student answering
+- A student sees only the evaluations of classes where they have an active enrollment, listed with live search, derived-state, answered/unanswered and semester filters (active semester by default, with an all-semesters option) and pagination at 15 per page. Accounts without a student profile get an empty state. The navigation badge shows the count of open, still unanswered evaluations.
+- The answer form exists only for an `OPEN` evaluation the student has not answered; every active question needs exactly one of its own options, and an incomplete or tampered sheet is rejected with an inline error while keeping the chosen answers. Answering twice redirects to the thank-you page instead of storing a second sheet.
+- Submitting writes the participation row and the anonymous answer sheet in one transaction: validation (open window, active enrollment, not answered yet, complete sheet) runs first, both rows are inserted in a single transaction with one `commit`, and any integrity failure rolls both back. A concurrent duplicate submit therefore leaves neither a spare sheet nor an unanswered participation row.
+- An evaluation of another class, or an unknown id, answers `404` so the existence of other classes' evaluations is not revealed; professors and administrators get the standard `403` page. The thank-you page carries only the evaluation id — never a submission id or any answer — and redirects to the form while the student has not answered yet.
+- Stateless UI rule: every screen of this flow is a plain server-rendered page with ordinary form posts; no JavaScript-only endpoint is involved.
 
 ## Question sets and evaluation lifecycle
 - A question set has a title, a version, an optional description and status `DRAFT`, `PUBLISHED` or `ARCHIVED`. Title+version is unique after normalization; only a `DRAFT` set can be edited, published or deleted; publishing needs at least one active question; `ARCHIVED` is terminal, and a set used by any evaluation can be neither archived nor deleted.

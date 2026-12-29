@@ -39,11 +39,13 @@ def create_app(config_object=None):
     )
     from app.routes import main
     from app.services.page_nav import back_target, current_url, page_trail, safe_next_url
+    from app.student import student
 
     app.register_blueprint(auth)
     app.register_blueprint(admin)
     app.register_blueprint(academic)
     app.register_blueprint(evaluation)
+    app.register_blueprint(student)
     app.register_blueprint(main)
 
     # Templates render breadcrumbs and the back button from the nav registry.

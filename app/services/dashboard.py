@@ -167,6 +167,7 @@ def dashboard_context(user):
     if user.role == "STUDENT":
         profile = db.session.query(Students).filter_by(user_id=user.id).first()
         count = student_class_count(profile.id) if profile else 0
+        pending = evaluation_service.student_pending_count(profile.id) if profile else 0
         return {
             "tiles": [
                 _tile(
@@ -175,7 +176,15 @@ def dashboard_context(user):
                     count,
                     "graduation-cap",
                     url_for("main.student_my_classes"),
-                )
+                ),
+                _tile(
+                    "pending_evaluations",
+                    "ارزشیابی‌های باقی‌مانده",
+                    pending,
+                    "list-checks",
+                    url_for("student.evaluations_list"),
+                    accent=pending > 0,
+                ),
             ],
             "semester_warning": False,
             "my_classes_count": count,
