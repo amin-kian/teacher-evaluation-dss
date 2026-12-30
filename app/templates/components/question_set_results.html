@@ -1,6 +1,7 @@
 {% from 'components/empty_state.html' import empty_state %}
 {% from 'components/pagination.html' import pagination %}
 {% from 'components/badge.html' import badge %}
+{% from 'components/row_actions.html' import row_actions, row_menu %}
 {% set filters = dict(q=query or none, status=status_filter or none, page=page if page > 1 else none) %}
 <div data-live-fragment data-page="{{ page }}">
   <p class="results-count" data-result-count>{{ total|persian_digits }} مجموعه سؤالات پیدا شد.</p>
@@ -8,17 +9,21 @@
   <div class="table-wrap"><table><thead><tr><th>عنوان</th><th>نسخه</th><th>تعداد سؤال‌های فعال</th><th>تعداد ارزشیابی‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
   {% for question_set, question_count, evaluation_count in rows %}
   <tr>
-    <td data-label="عنوان">{{ question_set.title }}{% if question_set.description %}<br><small class="muted">{{ question_set.description }}</small>{% endif %}</td>
+    <td data-label="عنوان" data-card="title">{{ question_set.title }}{% if question_set.description %}<br><small class="muted">{{ question_set.description }}</small>{% endif %}</td>
     <td data-label="نسخه" class="ltr" dir="ltr">{{ question_set.version }}</td>
     <td data-label="تعداد سؤال‌های فعال">{{ question_count|persian_digits }}</td>
     <td data-label="تعداد ارزشیابی‌ها">{{ evaluation_count|persian_digits }}</td>
-    <td data-label="وضعیت">{{ badge(status_labels.get(question_set.status, question_set.status), status_badges.get(question_set.status, 'INACTIVE')) }}</td>
-    <td data-label="عملیات"><div class="actions">
-      <a class="button button-secondary button-small" href="{{ url_for('evaluation.question_set_detail', set_id=question_set.id, next=current_url()) }}">سؤال‌ها</a>
+    <td data-label="وضعیت" data-card="status">{{ badge(status_labels.get(question_set.status, question_set.status), status_badges.get(question_set.status, 'INACTIVE')) }}</td>
+    <td data-label="عملیات" data-card="actions">
+      {% call row_actions() %}
+      <a class="button button-primary button-small" href="{{ url_for('evaluation.question_set_detail', set_id=question_set.id, next=current_url()) }}">سؤال‌ها</a>
       {% if question_set.status == 'DRAFT' %}
+      {% call row_menu() %}
       <a class="button button-secondary button-small" href="{{ url_for('evaluation.question_set_edit', set_id=question_set.id, next=current_url()) }}">ویرایش</a>
+      {% endcall %}
       {% endif %}
-    </div></td>
+      {% endcall %}
+    </td>
   </tr>
   {% endfor %}
   </tbody></table></div>

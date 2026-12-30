@@ -11,7 +11,7 @@
   <div class="table-wrap"><table><thead><tr><th>سؤال</th><th>میانگین</th><th>تعداد پاسخ</th></tr></thead><tbody>
   {% for question in results.questions %}
   <tr>
-    <td data-label="سؤال">{{ question.text }}</td>
+    <td data-label="سؤال" data-card="title">{{ question.text }}</td>
     <td data-label="میانگین" data-question-average>{{ question.average|persian_digits if question.average is not none else '—' }}</td>
     <td data-label="تعداد پاسخ">{{ question.count|persian_digits }}</td>
   </tr>

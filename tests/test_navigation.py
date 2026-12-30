@@ -30,8 +30,11 @@ TABLE_TEMPLATES = (
     "components/course_results.html",
     "components/semester_results.html",
     "components/class_results.html",
+    "components/question_set_results.html",
+    "components/evaluation_results.html",
     "components/roster_results.html",
     "components/student_evaluation_results.html",
+    "components/evaluation_answers.html",
     "student/classes.html",
     "professor/classes.html",
 )
@@ -533,6 +536,19 @@ def test_every_table_cell_declares_a_data_label(relative_path):
     assert all(label.strip() for label in labels)
 
 
+@pytest.mark.parametrize("relative_path", TABLE_TEMPLATES)
+def test_every_row_names_its_card_title_and_actions(relative_path):
+    """The stacked card needs to know which cell is the title and which is the
+    action footer; both are declared in the markup, never guessed in CSS."""
+    text = (TEMPLATES / relative_path).read_text("utf-8")
+    assert 'data-card="title"' in text, relative_path
+    action_cells = re.findall(r"<td\b[^>]*data-label=\"عملیات\"[^>]*>", text)
+    for cell in action_cells:
+        assert 'data-card="actions"' in cell, (relative_path, cell)
+    if "row_menu" in text:
+        assert "components/row_actions.html" in text, relative_path
+
+
 def test_rendered_lists_never_emit_unlabelled_cells(app, admin):
     seed(app)
     add_pending("50001")
@@ -552,6 +568,7 @@ def test_rendered_lists_never_emit_unlabelled_cells(app, admin):
         html = client.get(path).get_data(as_text=True)
         assert "data-label=" in html, path
         assert not re.findall(r"<td(?![^>]*data-label)[^>]*>", html), path
+        assert 'data-card="title"' in html, path
 
     for code, path in (("40001", "/student/classes"), ("9001", "/professor/classes")):
         member = app.test_client()
@@ -559,6 +576,7 @@ def test_rendered_lists_never_emit_unlabelled_cells(app, admin):
         html = member.get(path).get_data(as_text=True)
         assert "data-label=" in html, path
         assert not re.findall(r"<td(?![^>]*data-label)[^>]*>", html), path
+        assert 'data-card="title"' in html, path
 
 
 def test_css_stacks_tables_and_replaces_the_removed_navbar():
@@ -571,6 +589,36 @@ def test_css_stacks_tables_and_replaces_the_removed_navbar():
     assert "@media (min-width: 1024px)" in css
     assert "prefers-reduced-motion" in css
     assert "drawer-open" in css
+
+
+def test_css_fixes_overflow_at_the_source_instead_of_clipping_it():
+    """Regression guard: the horizontal overflow was caused by `nowrap` cells
+    and wide action rows. Nothing may paper over it with `overflow-x: hidden`."""
+    css = (ROOT / "app" / "static" / "css" / "app.css").read_text("utf-8")
+    assert not re.search(r"(?:^|\})\s*(?:html|body)\s*\{[^}]*overflow-x\s*:\s*hidden", css)
+    assert "overflow-x: hidden" not in css
+    # Cells wrap; only whole-value helpers keep their own line.
+    cell_rule = re.search(r"\nth, td \{([^}]*)\}", css)
+    assert cell_rule and "nowrap" not in cell_rule.group(1)
+    assert ".ltr {" in css and "nowrap" not in css.split(".ltr {")[1].split("}")[0]
+
+
+def test_css_ships_the_calm_card_layout_and_the_row_menu():
+    css = (ROOT / "app" / "static" / "css" / "app.css").read_text("utf-8")
+    # Rows become cards below the tablet breakpoint, phones included.
+    card_block = css.split("@media (max-width: 767px)")[1]
+    assert "attr(data-label)" in card_block
+    for token in (
+        'data-card="title"',
+        'data-card="status"',
+        'data-card="actions"',
+        "tr::before",
+        ".row-menu",
+        ".row-menu-list",
+    ):
+        assert token in css, token
+    # The mobile card keeps one visible action; the rest lives in the disclosure.
+    assert ".row-menu-toggle::-webkit-details-marker" in css
 
 
 # ---------------------------------------------------------------------------

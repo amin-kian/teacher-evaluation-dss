@@ -1,0 +1,18 @@
+{# Row-level actions shared by every list, roster and results table.
+
+   `row_actions` wraps the cell content so the table cell and the mobile card
+   use one markup; `row_menu` collapses the rare or destructive actions behind
+   a «⋯» disclosure (`<details>`, so it works without JavaScript). Keeping one
+   prominent action per row keeps the actions column narrow enough for tables
+   to fit their container and keeps stacked mobile cards calm. #}
+
+{% macro row_actions() -%}
+<div class="actions" data-row-actions>{{ caller() }}</div>
+{%- endmacro %}
+
+{% macro row_menu(label='عملیات بیشتر') -%}
+<details class="row-menu" data-row-menu>
+  <summary class="icon-button row-menu-toggle" aria-label="{{ label }}"><span aria-hidden="true">⋯</span></summary>
+  <div class="row-menu-list">{{ caller() }}</div>
+</details>
+{%- endmacro %}

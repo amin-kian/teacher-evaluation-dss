@@ -14,7 +14,7 @@
       <tbody>
       {% for row in group.classes %}
       <tr>
-        <td data-label="درس">{{ row.course.name }}{% if not row.offering.is_active %} {{ badge('کلاس غیرفعال', 'INACTIVE') }}{% endif %}{% if not row.course.is_active %} {{ badge('درس غیرفعال', 'INACTIVE') }}{% endif %}</td>
+        <td data-label="درس" data-card="title">{{ row.course.name }}{% if not row.offering.is_active %} {{ badge('کلاس غیرفعال', 'INACTIVE') }}{% endif %}{% if not row.course.is_active %} {{ badge('درس غیرفعال', 'INACTIVE') }}{% endif %}</td>
         <td data-label="کد درس" class="ltr" dir="ltr">{{ row.course.course_code }}</td>
         <td data-label="گروه" class="ltr" dir="ltr">{{ row.offering.class_code }}</td>
         <td data-label="استاد">{{ row.professor.first_name }} {{ row.professor.last_name }}</td>

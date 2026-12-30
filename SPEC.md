@@ -58,7 +58,7 @@ These standards apply to every current and future feature.
 8. Flash messages use one shared success/error/info component.
 9. UI dates are Jalali via `jdatetime`; database dates remain Gregorian.
 10. Pages are responsive down to 360px, keyboard accessible with visible focus/labels, and use sufficient contrast.
-11. Every table cell carries a `data-label` matching its column header so tables stack into cards below 640px; no page scrolls horizontally at 360px.
+11. Every table cell carries a `data-label` matching its column header and a `data-card` role, so tables stack into sparse cards below 768px (title line with its status badge, labelled facts, one primary action plus a «⋯» menu); no page or table scrolls horizontally at 360px and up.
 12. Role navigation is never duplicated per template: menu entries, drawers and dashboard cards all read from `app/navigation.py`.
 13. Server-side validation is authoritative; JavaScript is convenience only.
 14. Every feature includes tests and the README test checklist is kept current.
