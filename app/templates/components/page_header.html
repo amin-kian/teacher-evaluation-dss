@@ -1,12 +1,15 @@
 {# Shared page header: registry-driven breadcrumbs, safe back button and title row.
    `trail` adds page-specific crumbs between the registry page and the title.
    `back_url` overrides the derived back target (pass '' to hide the button).
-   `title_badge` renders a pending count next to the title. #}
+   `title_badge` renders a pending count next to the title.
+   Call it with a `{% call %}` block to add extra header actions (for example a
+   POST form such as «انتشار») next to the link button. #}
 {% from 'components/breadcrumbs.html' import page_nav %}
 
 {% macro page_header(title, subtitle='', action_url='', action_text='', trail=none, back_url=none, back_label='بازگشت', action_class='button-primary', title_badge=0) -%}
 {% set crumbs = page_trail(title, trail) %}
 {% set back = back_target() if back_url is none else back_url %}
+{% set extra = caller() if caller is defined else '' %}
 {{ page_nav(crumbs, back, back_label) }}
-<header class="page-header"><div><h1>{{ title }}{% if title_badge %} <span class="badge badge-pending" aria-label="در انتظار بررسی">{{ title_badge|persian_digits }}</span>{% endif %}</h1>{% if subtitle %}<p class="muted">{{ subtitle }}</p>{% endif %}</div>{% if action_url %}<a class="button {{ action_class }}" href="{{ action_url }}">{{ action_text }}</a>{% endif %}</header>
+<header class="page-header"><div><h1>{{ title }}{% if title_badge %} <span class="badge badge-pending" aria-label="در انتظار بررسی">{{ title_badge|persian_digits }}</span>{% endif %}</h1>{% if subtitle %}<p class="muted">{{ subtitle }}</p>{% endif %}</div>{% if action_url or extra %}<div class="page-header-actions">{% if action_url %}<a class="button {{ action_class }}" href="{{ action_url }}">{{ action_text }}</a>{% endif %}{{ extra }}</div>{% endif %}</header>
 {%- endmacro %}

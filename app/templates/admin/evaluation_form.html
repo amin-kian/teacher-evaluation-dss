@@ -11,21 +11,33 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
     <div class="field">
+      {% if locked %}
+      <label>کلاس</label>
+      <input type="hidden" name="class_offering_id" value="{{ record.class_offering_id }}">
+      <p class="field-static" data-locked-field>{{ locked_class_label }}</p>
+      {% else %}
       <label for="class_offering_id">کلاس</label>
-      <select id="class_offering_id" name="class_offering_id" aria-describedby="class_offering_id-error" {% if locked %}disabled aria-disabled="true"{% endif %} {% if field_errors.get('class_offering_id') %}aria-invalid="true"{% endif %} required>
+      <select id="class_offering_id" name="class_offering_id" aria-describedby="class_offering_id-help" {% if field_errors.get('class_offering_id') %}aria-invalid="true"{% endif %} required>
         <option value="">انتخاب کلاس</option>
         {% for offering, course, professor, semester in classes %}<option value="{{ offering.id }}" {% if (values.get('class_offering_id', '')|string) == (offering.id|string) %}selected{% endif %}>{{ course.name }} — گروه {{ offering.class_code }} — {{ professor.first_name }} {{ professor.last_name }} — {{ semester.title }}</option>{% endfor %}
       </select>
-      <small class="help-text" id="class_offering_id-help">هر کلاس تنها یک ارزشیابی دارد؛ کلاس‌های دارای ارزشیابی در این فهرست نیستند.</small>
+      {% endif %}
+      <small class="help-text" id="class_offering_id-help">{% if locked %}پس از ثبت اولین پاسخ، کلاس قابل تغییر نیست.{% else %}هر کلاس تنها یک ارزشیابی دارد؛ کلاس‌های دارای ارزشیابی در این فهرست نیستند.{% endif %}</small>
       {% if field_errors.get('class_offering_id') %}<small class="field-error" id="class_offering_id-error">{{ field_errors.class_offering_id }}</small>{% endif %}
     </div>
     <div class="field">
+      {% if locked %}
+      <label>پرسش‌نامه</label>
+      <input type="hidden" name="question_set_id" value="{{ record.question_set_id }}">
+      <p class="field-static" data-locked-field>{{ locked_set_label }}</p>
+      {% else %}
       <label for="question_set_id">پرسش‌نامه</label>
-      <select id="question_set_id" name="question_set_id" aria-describedby="question_set_id-error" {% if locked %}disabled aria-disabled="true"{% endif %} {% if field_errors.get('question_set_id') %}aria-invalid="true"{% endif %} required>
+      <select id="question_set_id" name="question_set_id" aria-describedby="question_set_id-help" {% if field_errors.get('question_set_id') %}aria-invalid="true"{% endif %} required>
         <option value="">انتخاب پرسش‌نامه</option>
         {% for question_set in question_sets %}<option value="{{ question_set.id }}" {% if (values.get('question_set_id', '')|string) == (question_set.id|string) %}selected{% endif %}>{{ question_set.title }} — نسخه {{ question_set.version }}{% if question_set.status != 'PUBLISHED' %} ({{ question_set.status }}){% endif %}</option>{% endfor %}
       </select>
-      <small class="help-text" id="question_set_id-help">فقط پرسش‌نامه‌های منتشرشده قابل انتخاب هستند.</small>
+      {% endif %}
+      <small class="help-text" id="question_set_id-help">{% if locked %}پس از ثبت اولین پاسخ، پرسش‌نامه قابل تغییر نیست.{% else %}فقط پرسش‌نامه‌های منتشرشده قابل انتخاب هستند.{% endif %}</small>
       {% if field_errors.get('question_set_id') %}<small class="field-error" id="question_set_id-error">{{ field_errors.question_set_id }}</small>{% endif %}
     </div>
     {% set now_selected = (not record) and start_now %}

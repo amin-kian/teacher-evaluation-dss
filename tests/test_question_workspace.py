@@ -115,13 +115,10 @@ def test_draft_workspace_exposes_editor_hooks_and_partial_fragment(client, admin
         "js/question_set_editor.js",
         "data-question-workspace",
         'data-editable="true"',
-        "data-editor-bar",
         "data-question-total",
         "data-question-list",
         "data-empty-template",
         "data-add-submit",
-        "data-save-all",
-        "data-unsaved-dialog",
         "data-add-text",
     ):
         assert token in html, token
@@ -152,6 +149,21 @@ def test_empty_draft_workspace_renders_the_empty_state_and_template(client, admi
     assert html.count("data-question-item") == 0
 
 
+def test_draft_workspace_has_no_save_all_bar_and_publishes_from_the_header(client, admin):
+    question_set = add_set(questions=1)
+    login_admin(client)
+
+    html = client.get(f"/admin/question-sets/{question_set.id}").get_data(as_text=True)
+    assert "data-editor-bar" not in html
+    assert "data-save-all" not in html
+    assert "data-unsaved-dialog" not in html
+    assert "ذخیره تغییرات" not in html
+    header = html.split('class="page-header"', 1)[1]
+    assert 'class="page-header-actions"' in header
+    assert f'action="/admin/question-sets/{question_set.id}/publish"' in header
+    assert "انتشار" in header
+
+
 def test_published_workspace_is_read_only(client, admin):
     question_set = add_set(questions=1, publish=True)
     question = ordered_questions(question_set)[0]
@@ -160,6 +172,7 @@ def test_published_workspace_is_read_only(client, admin):
     html = client.get(f"/admin/question-sets/{question_set.id}").get_data(as_text=True)
     assert 'data-editable="false"' in html
     assert "data-editor-bar" not in html
+    assert "/publish" not in html
     assert "data-add-submit" not in html
     assert "data-question-text" not in html
     assert question.text in html

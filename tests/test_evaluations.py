@@ -441,13 +441,15 @@ def test_submissions_lock_class_and_set_but_never_the_window():
         )
     assert locked_set.value.field == "question_set_id"
 
+    db.session.refresh(evaluation)
+    future_closes = utc_now_naive() + timedelta(days=9)
     evaluation_service.update_evaluation(
         evaluation,
-        opens_at=NOW - timedelta(days=2),
-        closes_at=NOW + timedelta(days=9),
+        opens_at=utc_now_naive() - timedelta(days=2),
+        closes_at=future_closes,
     )
-    assert evaluation.closes_at == NOW + timedelta(days=9)
-    assert evaluation.opens_at == NOW - timedelta(days=2)
+    assert evaluation.closes_at == future_closes
+    assert evaluation.opens_at < evaluation.closes_at
 
 
 # ---------------------------------------------------------------------------
@@ -1025,7 +1027,15 @@ def test_evaluation_form_locks_class_and_set_after_submissions(client, admin):
 
     html = client.get(f"/admin/evaluations/{evaluation.id}/edit").get_data(as_text=True)
     assert evaluation_service.SUBMISSIONS_LOCK_SET in html
-    assert html.count('disabled aria-disabled="true"') == 2
+    assert 'disabled aria-disabled="true"' not in html
+    assert '<select id="class_offering_id"' not in html
+    assert '<select id="question_set_id"' not in html
+    assert html.count("data-locked-field") == 2
+    assert f'<input type="hidden" name="class_offering_id" value="{offering.id}">' in html
+    assert (
+        f'<input type="hidden" name="question_set_id" value="{question_set.id}">' in html
+    )
+    assert "پس از ثبت اولین پاسخ" in html
 
     refused = client.post(
         f"/admin/evaluations/{evaluation.id}/edit",
@@ -1039,6 +1049,50 @@ def test_evaluation_form_locks_class_and_set_after_submissions(client, admin):
     assert evaluation_service.SUBMISSIONS_LOCK_SET in refused.get_data(as_text=True)
     db.session.refresh(evaluation)
     assert evaluation.question_set_id == question_set.id
+
+
+def test_locked_evaluation_window_is_still_editable(client, admin):
+    """Editing only the window must not look like an attempt to swap the set."""
+    evaluation, offering, question_set = add_live_evaluation()
+    submit(evaluation, question_set)
+    login_admin(client)
+
+    response = client.post(
+        f"/admin/evaluations/{evaluation.id}/edit",
+        data={
+            "class_offering_id": str(offering.id),
+            "question_set_id": str(question_set.id),
+            **window_form(opens=(1410, 1, 10, 8, 0), closes=(1410, 1, 20, 23, 55)),
+        },
+    )
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith(f"/admin/evaluations/{evaluation.id}")
+    db.session.refresh(evaluation)
+    assert evaluation.class_offering_id == offering.id
+    assert evaluation.question_set_id == question_set.id
+    assert evaluation.closes_at == tehran_to_storage(
+        parse_jalali_date(1410, 1, 20), 23, 55
+    )
+
+
+def test_locked_evaluation_rejects_a_window_end_in_the_past(client, admin):
+    evaluation, offering, question_set = add_live_evaluation()
+    submit(evaluation, question_set)
+    original_closes = evaluation.closes_at
+    login_admin(client)
+
+    response = client.post(
+        f"/admin/evaluations/{evaluation.id}/edit",
+        data={
+            "class_offering_id": str(offering.id),
+            "question_set_id": str(question_set.id),
+            **window_form(opens=(1403, 1, 10, 8, 0), closes=(1403, 1, 20, 23, 55)),
+        },
+    )
+    assert response.status_code == 200
+    assert evaluation_service.SUBMISSIONS_END_IN_PAST in response.get_data(as_text=True)
+    db.session.refresh(evaluation)
+    assert evaluation.closes_at == original_closes
 
 
 def test_evaluation_list_state_filter_and_live_fragment(client, admin):

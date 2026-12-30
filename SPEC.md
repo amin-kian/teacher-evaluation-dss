@@ -64,3 +64,13 @@ These standards apply to every current and future feature.
 14. Every feature includes tests and the README test checklist is kept current.
 15. JavaScript-enhanced actions must still work as plain form posts (flash message plus redirect), never as script-only endpoints; a JSON response is additive and only returned when the request asks for JSON.
 16. Time-dependent states are derived from stored timestamps when read, never stored as extra status values.
+
+## Workflow
+These rules apply to every change in this repository.
+
+1. One request is delivered in small, reviewable slices: implement, run the whole test suite, then commit. Each commit must leave the suite green.
+2. Never commit environment or generated state. `.venv/`, `.env`, `node_modules/`, `tests/e2e/screenshots/`, `instance/` and `*.db` stay untracked and are listed in `.gitignore`.
+3. Commit messages follow Conventional Commits (`feat(scope): …`, `fix(scope): …`, `refactor(scope): …`, `test(scope): …`, `docs: …`) and describe the behaviour change, not the file list.
+4. A change is finished only when `pytest` is green, the documents that describe the behaviour (`README.md`, `DESIGN.md`, this file) are updated in the same commit, and the commit is pushed to `origin`.
+5. Browser layout tests live in `tests/e2e/` and are opt-in: `pytest` skips them by default, while `pytest -m e2e` runs them after `playwright install chromium`.
+6. Before committing, check `git status` for untracked scratch files and remove them.

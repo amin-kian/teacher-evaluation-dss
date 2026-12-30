@@ -40,8 +40,8 @@
       </div>
       {% endfor %}
     </div>
-    <div class="workspace-bar">
-      <p class="workspace-bar-state" data-form-progress aria-live="polite">{{ answered_count|persian_digits }} از {{ question_count|persian_digits }} سؤال پاسخ داده شد.</p>
+    <div class="form-footer">
+      <p class="form-progress" data-form-progress aria-live="polite">{{ answered_count|persian_digits }} از {{ question_count|persian_digits }} سؤال پاسخ داده شد.</p>
       <div class="actions">
         <button class="button button-primary" type="submit">ثبت پاسخ‌ها</button>
         <a class="button button-secondary" href="{{ url_for('student.evaluations_list') }}">انصراف</a>

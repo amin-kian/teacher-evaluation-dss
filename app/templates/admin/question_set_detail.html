@@ -4,7 +4,15 @@
 {% block title %}{{ question_set.title }} — نسخه {{ question_set.version }}{% endblock %}
 {% block head %}<script src="{{ url_for('static', filename='js/question_set_editor.js') }}" defer></script>{% endblock %}
 {% block content %}
-{{ page_header(question_set.title, 'نسخه ' ~ question_set.version, url_for('evaluation.question_set_edit', set_id=question_set.id, next=current_url()) if editable else '', 'ویرایش عنوان', trail=[('پرسش‌نامه‌ها', url_for('evaluation.question_sets_list'))], action_class='button-secondary') }}
+{% call page_header(question_set.title, 'نسخه ' ~ question_set.version, url_for('evaluation.question_set_edit', set_id=question_set.id, next=current_url()) if editable else '', 'ویرایش عنوان', trail=[('پرسش‌نامه‌ها', url_for('evaluation.question_sets_list'))], action_class='button-secondary') %}
+{% if editable %}
+<form method="post" action="{{ url_for('evaluation.question_set_publish', set_id=question_set.id) }}" data-confirm="پس از انتشار، متن سؤال‌ها قابل تغییر نیست. آیا مجموعه منتشر شود؟">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+  <button class="button button-primary" type="submit">انتشار</button>
+</form>
+{% endif %}
+{% endcall %}
 <div class="workspace" data-question-workspace data-editable="{{ 'true' if editable else 'false' }}" data-next-url="{{ next_url or '' }}">
   <section class="card">
     <dl class="meta-grid">
@@ -56,31 +64,5 @@
     <p class="muted">گزینه‌های پاسخ ثابت و چهارگزینه‌ای «ضعیف، متوسط، خوب، عالی» هستند و امکان ویرایش یا حذف ندارند.</p>
     {% include 'components/question_list.html' %}
   </section>
-
-  {% if editable %}
-  <div class="workspace-bar" data-editor-bar>
-    <p class="workspace-bar-state" data-bar-state role="status" aria-live="polite">همه تغییرها ذخیره شده‌اند.</p>
-    <span class="badge badge-pending" data-dirty-count hidden></span>
-    <div class="actions">
-      <button class="button button-primary button-small" type="button" data-save-all disabled>ذخیره تغییرات</button>
-      <form method="post" action="{{ url_for('evaluation.question_set_publish', set_id=question_set.id) }}" data-confirm="پس از انتشار، متن سؤال‌ها قابل تغییر نیست. آیا مجموعه منتشر شود؟">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
-        <button class="button button-secondary button-small" type="submit">انتشار</button>
-      </form>
-    </div>
-  </div>
-  <dialog class="confirm-dialog" data-unsaved-dialog aria-labelledby="unsaved-title">
-    <div class="dialog-card">
-      <h2 id="unsaved-title">تغییرهای ذخیره‌نشده دارید</h2>
-      <p data-unsaved-message>پیش از ترک این صفحه، تغییرهای متن سؤال‌ها ذخیره شوند؟</p>
-      <div class="actions">
-        <button type="button" class="button button-primary" data-unsaved-save>ذخیره و خروج</button>
-        <button type="button" class="button button-secondary" data-unsaved-discard>نادیده گرفتن</button>
-        <button type="button" class="button button-secondary" data-unsaved-stay>ماندن</button>
-      </div>
-    </div>
-  </dialog>
-  {% endif %}
 </div>
 {% endblock %}

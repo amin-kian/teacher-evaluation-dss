@@ -3,3 +3,8 @@ __pycache__/
 *.py[cod]
 instance/
 *.db
+.venv/
+.env
+node_modules/
+tests/e2e/screenshots/
+.DS_Store

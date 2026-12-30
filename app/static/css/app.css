@@ -112,8 +112,11 @@ h2 { font-size: 1.15rem; }
 .muted, .help-text { color: var(--color-muted); }
 .page-header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin-bottom: 1.25rem; }
 .page-header p { margin-bottom: 0; }
+.page-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.page-header-actions form { margin: 0; }
 .field { min-width: 0; display: grid; gap: .3rem; }
 .field label { font-weight: 650; }
+.field-static { min-height: 46px; display: flex; align-items: center; margin: 0; padding: .55rem .75rem; border: 1px dashed #b9c8cb; border-radius: 8px; background: var(--color-surface-soft); font-weight: 600; overflow-wrap: anywhere; }
 .field input, .field select, input[type="search"] { width: 100%; min-height: 46px; padding: .55rem .75rem; border: 1px solid #b9c8cb; border-radius: 8px; background: var(--color-surface); color: var(--color-text); }
 .field input:focus, .field select:focus, input[type="search"]:focus { border-color: var(--color-accent); outline: none; box-shadow: var(--focus-ring); }
 .field textarea { width: 100%; min-height: 110px; padding: .65rem .75rem; border: 1px solid #b9c8cb; border-radius: 8px; background: var(--color-surface); color: var(--color-text); font: inherit; resize: vertical; }
@@ -213,11 +216,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .check-cell { width: 42px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 /* ---------- Question-set workspace ---------- */
-.workspace { display: grid; gap: 1rem; padding-bottom: 5rem; }
-.workspace-bar { position: sticky; inset-block-end: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .9rem; padding: .7rem clamp(.75rem, 3vw, 1.1rem); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); box-shadow: 0 -6px 18px #172b3214; }
-.workspace-bar-state { flex: 1 1 18ch; margin: 0; color: var(--color-muted); font-size: .88rem; }
-.workspace-bar .actions { margin-top: 0; }
-.workspace-bar form { margin: 0; }
+.workspace { display: grid; gap: 1rem; }
 .question-list { display: grid; gap: .85rem; }
 .question-card { display: grid; gap: .6rem; padding: 1rem; background: var(--color-surface-soft); border: 1px solid var(--color-border); border-radius: var(--radius); scroll-margin-top: 5rem; }
 .question-card.is-busy { opacity: .7; }
@@ -234,6 +233,10 @@ tbody tr:last-child td { border-bottom: 0; }
 .option-list li { padding: .1rem .6rem; border: 1px solid var(--color-border); border-radius: 99px; background: var(--color-surface); font-size: .88rem; }
 /* ---------- Evaluation form helpers ---------- */
 .form-grid[hidden] { display: none; }
+.form-footer { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem .9rem; }
+.form-footer .actions { margin-top: 0; }
+.form-footer form { margin: 0; }
+.form-progress { flex: 1 1 18ch; margin: 0; color: var(--color-muted); font-size: .88rem; }
 .radio-group { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
 .radio-group label { display: inline-flex; align-items: center; gap: .45rem; font-weight: 600; cursor: pointer; }
 .radio-group input, .check-row input { inline-size: 18px; block-size: 18px; accent-color: var(--color-accent); }
@@ -282,9 +285,6 @@ tbody tr:last-child td { border-bottom: 0; }
   .table-wrap td[data-label="عملیات"] .actions { margin-top: 0; }
   .table-wrap .check-cell { width: auto; }
   .actions .button { flex: 1 1 auto; }
-  .workspace { padding-bottom: 7.5rem; }
-  .workspace-bar { border-radius: 10px 10px 0 0; }
-  .workspace-bar .actions { flex: 1 1 100%; }
   .question-card-state { flex: 1 1 100%; margin-inline-start: 0; }
 }
 @media (max-width: 430px) {

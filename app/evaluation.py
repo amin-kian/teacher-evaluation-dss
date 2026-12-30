@@ -210,9 +210,7 @@ def question_set_edit(set_id):
             field_errors[exc.field or "title"] = error
         else:
             flash("مجموعه سؤالات به‌روزرسانی شد.", "success")
-            return redirect(
-                _next_or("evaluation.question_set_detail", set_id=question_set.id)
-            )
+            return _next_or("evaluation.question_set_detail", set_id=question_set.id)
     return render_template(
         "admin/question_set_form.html",
         **_question_set_form_context(
@@ -528,15 +526,31 @@ def _evaluation_form_context(values, record=None, field_errors=None, error=None)
     locked = record is not None and not evaluation_service.can_change_question_set(
         record
     )
+    classes = evaluation_service.class_choices(include_id=include_class)
+    question_sets = question_set_service.question_set_choices(include_id=include_set)
+    locked_class_label = ""
+    locked_set_label = ""
+    if locked:
+        for offering, course, professor, semester in classes:
+            if offering.id == record.class_offering_id:
+                locked_class_label = (
+                    f"{course.name} — گروه {offering.class_code} — "
+                    f"{professor.first_name} {professor.last_name} — {semester.title}"
+                )
+                break
+        for question_set in question_sets:
+            if question_set.id == record.question_set_id:
+                locked_set_label = f"{question_set.title} — نسخه {question_set.version}"
+                break
     return {
         "values": values,
         "record": record,
-        "classes": evaluation_service.class_choices(include_id=include_class),
-        "question_sets": question_set_service.question_set_choices(
-            include_id=include_set
-        ),
+        "classes": classes,
+        "question_sets": question_sets,
         "locked": locked,
         "locked_message": evaluation_service.SUBMISSIONS_LOCK_SET,
+        "locked_class_label": locked_class_label,
+        "locked_set_label": locked_set_label,
         "hours": hours,
         "minutes": minutes,
         "month_names": semester_service.JALALI_MONTHS,

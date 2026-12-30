@@ -87,6 +87,10 @@ SUBMISSIONS_LOCK_SET = (
     "برای این ارزشیابی پاسخ ثبت شده است؛ تغییر مجموعه سؤالات امکان‌پذیر نیست."
 )
 SUBMISSIONS_LOCK_CLASS = "برای این ارزشیابی پاسخ ثبت شده است؛ تغییر کلاس امکان‌پذیر نیست."
+SUBMISSIONS_END_IN_PAST = (
+    "برای این ارزشیابی پاسخ ثبت شده است؛ زمان پایان باید در آینده باشد."
+)
+
 NO_ACTIVE_SEMESTER = "هیچ نیم‌سال فعالی تعیین نشده است؛ ابتدا یک نیم‌سال را فعال کنید."
 NO_CLASS_SELECTED = "هیچ کلاسی برای ایجاد ارزشیابی انتخاب نشده است."
 NOT_OPEN = "این ارزشیابی در حال حاضر برای پاسخ‌دهی باز نیست."
@@ -250,6 +254,17 @@ def create_evaluation(*, class_offering_id, question_set_id, opens_at, closes_at
     return evaluation
 
 
+def _submitted_id(value):
+    """A blank or missing id means «unchanged».
+
+    A locked (disabled) select is not posted at all, and a plain edit form may
+    leave an untouched field out, so both must keep the stored value instead of
+    being read as a request to change it.
+    """
+    text = "" if value is None else str(value).strip()
+    return None if text == "" else text
+
+
 def update_evaluation(
     evaluation,
     *,
@@ -262,29 +277,33 @@ def update_evaluation(
 
     Changing the class or the question set is refused as soon as one anonymous
     submission exists, because those answers would no longer match the record.
+    Once answers exist the window may still be corrected, but its end must stay
+    in the future so the record cannot be pushed back into the past by mistake.
     """
     has_submissions = _submission_count(evaluation.id) > 0
-    if class_offering_id is not None and str(class_offering_id) != str(
-        evaluation.class_offering_id
-    ):
+    class_id = _submitted_id(class_offering_id)
+    if class_id is not None and class_id != str(evaluation.class_offering_id):
         if has_submissions:
             raise ServiceError(SUBMISSIONS_LOCK_CLASS, field="class_offering_id")
-        offering = _resolve_class(
-            class_offering_id, exclude_evaluation_id=evaluation.id
-        )
+        offering = _resolve_class(class_id, exclude_evaluation_id=evaluation.id)
         evaluation.class_offering_id = offering.id
-    if question_set_id is not None and str(question_set_id) != str(
-        evaluation.question_set_id
-    ):
+    set_id = _submitted_id(question_set_id)
+    if set_id is not None and set_id != str(evaluation.question_set_id):
         if has_submissions:
             raise ServiceError(SUBMISSIONS_LOCK_SET, field="question_set_id")
-        question_set = _resolve_question_set(question_set_id)
+        question_set = _resolve_question_set(set_id)
         evaluation.question_set_id = question_set.id
     if opens_at is not None or closes_at is not None:
         opens_storage, closes_storage = _clean_window(
             opens_at if opens_at is not None else evaluation.opens_at,
             closes_at if closes_at is not None else evaluation.closes_at,
         )
+        if (
+            has_submissions
+            and evaluation.status == OPEN
+            and as_utc(closes_storage) <= utc_now()
+        ):
+            raise ServiceError(SUBMISSIONS_END_IN_PAST, field="closes_at")
         evaluation.opens_at = opens_storage
         evaluation.closes_at = closes_storage
     db.session.commit()
