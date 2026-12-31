@@ -17,7 +17,7 @@
     <div class="field">
       <label for="code">کد گروه</label>
       <input id="code" name="code" value="{{ values.get('code', '') }}" dir="ltr" maxlength="20" data-allow="academic" data-hint="permanent" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="code-help code-notice code-error" {% if field_errors.get('code') %}aria-invalid="true"{% endif %} required>
-      <small class="help-text" id="code-help">فقط حروف انگلیسی، اعداد انگلیسی و خط تیره (۲ تا ۲۰ نویسه).</small>
+      <small class="help-text" id="code-help">فقط حروف انگلیسی، اعداد انگلیسی و خط تیره (2 تا 20 نویسه).</small>
       <small class="input-notice" id="code-notice" aria-live="polite"></small>
       {% if field_errors.get('code') %}<small class="field-error" id="code-error">{{ field_errors.code }}</small>{% endif %}
     </div>

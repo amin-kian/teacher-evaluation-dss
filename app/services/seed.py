@@ -41,6 +41,14 @@ DEMO_PROFESSORS = [
     ("9003", "حسین", "محمدی"),
 ]
 
+# Accounts in the non-active statuses, so every user badge («در انتظار تایید»,
+# «ردشده», «غیرفعال») and the approvals list have a row to render.
+DEMO_INACTIVE_USERS = [
+    ("40011", "STUDENT", "سعید", "نوری", "PENDING"),
+    ("40012", "STUDENT", "مریم", "قاسمی", "REJECTED"),
+    ("9004", "PROFESSOR", "کاوه", "سلطانی", "DISABLED"),
+]
+
 DEMO_STUDENTS = [
     ("40001", "زهرا", "احمدی"),
     ("40002", "محمد", "حسینی"),
@@ -58,6 +66,12 @@ DEMO_DEPARTMENTS = [
     ("کامپیوتر", "COMP"),
     ("ریاضی", "MATH"),
 ]
+
+# One inactive department, course and class: the «غیرفعال» badge is part of the
+# list vocabulary, so the demo data shows it next to the active rows.
+DEMO_INACTIVE_DEPARTMENT = ("فیزیک", "PHYS")
+DEMO_INACTIVE_COURSE = ("فیزیک عمومی ۱", "PHYS101")
+DEMO_INACTIVE_CLASS = ("PHYS101", "9003", "01")
 
 DEMO_COURSES = [
     ("مبانی برنامه‌نویسی", "COMP101", "COMP"),
@@ -332,6 +346,107 @@ def _ensure_demo_evaluation(offering, question_set):
     return evaluation
 
 
+def _ensure_state_evaluation(offering, question_set, *, opens_in_days, closes_in_days, closed):
+    """An evaluation whose derived state is `SCHEDULED` (window still ahead) or
+    `CLOSED` (window over, status closed), so every state badge has a row.
+
+    The stored status is only OPEN/CLOSED; `SCHEDULED` is derived from `opens_at`
+    when read, which is why the scheduled row is stored as OPEN.
+    """
+    evaluation = (
+        db.session.query(ClassEvaluations)
+        .filter_by(class_offering_id=offering.id)
+        .first()
+    )
+    moment = utc_now_naive()
+    opens_at = moment + timedelta(days=opens_in_days)
+    closes_at = moment + timedelta(days=closes_in_days)
+    if evaluation is None:
+        evaluation = evaluation_service.create_evaluation(
+            class_offering_id=offering.id,
+            question_set_id=question_set.id,
+            opens_at=opens_at,
+            closes_at=closes_at,
+        )
+    else:
+        evaluation.opens_at = opens_at
+        evaluation.closes_at = closes_at
+    evaluation.status = evaluation_service.CLOSED if closed else evaluation_service.OPEN
+    db.session.commit()
+    return evaluation
+
+
+def _ensure_inactive_user(role, code, first_name, last_name, status):
+    """An account in a status other than ACTIVE, created once.
+
+    `create_user` only knows ACTIVE and PENDING; a rejected or disabled account is
+    the result of the administrator's later decision, so the status is set here
+    exactly the way those actions set it.
+    """
+    existing = db.session.query(Users).filter_by(username=code).first()
+    if existing is None:
+        existing = create_user(
+            role=role,
+            code=code,
+            password=DEMO_PASSWORD,
+            first_name=first_name,
+            last_name=last_name,
+            status="PENDING",
+        )
+    if existing.status != status:
+        existing.status = status
+        db.session.commit()
+    return existing
+
+
+def _ensure_inactive_structure(professors, semester):
+    """One inactive department, course and class so «غیرفعال» has a row too.
+
+    They are created while still active — a new course needs an active
+    department, a new class an active course — and deactivated right after, which
+    is the order the administrator's own «غیرفعال‌کردن» action takes.
+    """
+    name, code = DEMO_INACTIVE_DEPARTMENT
+    department = _ensure_department(name, code)
+    course_name, course_code = DEMO_INACTIVE_COURSE
+    course = _ensure_course(course_name, course_code, department)
+    class_course_code, professor_code, class_code = DEMO_INACTIVE_CLASS
+    class_course = db.session.query(Courses).filter_by(course_code=class_course_code).one()
+    offering = _ensure_class(
+        class_course, professors[professor_code], semester, class_code
+    )
+    changed = False
+    for record in (offering, course, department):
+        if record.is_active:
+            record.is_active = False
+            changed = True
+    if changed:
+        db.session.commit()
+    return offering
+
+
+def _ensure_dropped_enrollment(offering, student):
+    """A dropped enrollment, so the roster shows «فعال» next to «حذف‌شده»."""
+    enrollment = (
+        db.session.query(Enrollments)
+        .filter_by(student_id=student.id, class_offering_id=offering.id)
+        .first()
+    )
+    if enrollment is None:
+        db.session.add(
+            Enrollments(
+                student_id=student.id,
+                class_offering_id=offering.id,
+                status="DROPPED",
+                enrolled_at=datetime.utcnow(),
+            )
+        )
+        db.session.commit()
+    elif enrollment.status != "DROPPED":
+        enrollment.status = "DROPPED"
+        db.session.commit()
+
+
 def seed_demo_data():
     professors = {}
     for code, first_name, last_name in DEMO_PROFESSORS:
@@ -401,6 +516,20 @@ def seed_demo_data():
 
     question_set = _ensure_question_set()
     evaluation = _ensure_demo_evaluation(offerings[0], question_set)
+    # Every derived state gets a row: the open evaluation above, one window that
+    # has not opened yet and one that is over and closed.
+    _ensure_state_evaluation(
+        offerings[1], question_set, opens_in_days=3, closes_in_days=10, closed=False
+    )
+    _ensure_state_evaluation(
+        offerings[2], question_set, opens_in_days=-10, closes_in_days=-3, closed=True
+    )
+    # One row per non-active status and one dropped enrollment, so «در انتظار
+    # تایید», «ردشده», «غیرفعال» and «حذف‌شده» are visible from the start.
+    for code, role, first_name, last_name, status in DEMO_INACTIVE_USERS:
+        _ensure_inactive_user(role, code, first_name, last_name, status)
+    _ensure_inactive_structure(professors, semester)
+    _ensure_dropped_enrollment(offerings[0], student_list[-1])
 
     logins = ["Demo accounts:"]
     for code, first_name, last_name in DEMO_PROFESSORS:
@@ -413,12 +542,12 @@ def seed_demo_data():
     return {
         "professors": len(DEMO_PROFESSORS),
         "students": len(DEMO_STUDENTS),
-        "departments": len(DEMO_DEPARTMENTS),
-        "courses": len(DEMO_COURSES),
+        "departments": len(DEMO_DEPARTMENTS) + 1,
+        "courses": len(DEMO_COURSES) + 1,
         "semesters": 1,
-        "classes": len(offerings),
+        "classes": len(offerings) + 1,
         "question_sets": 1,
-        "evaluations": 1,
+        "evaluations": 3,
         "demo_evaluation_id": evaluation.id,
         "logins": logins,
     }

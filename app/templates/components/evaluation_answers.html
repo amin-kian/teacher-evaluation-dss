@@ -4,21 +4,21 @@
   <h2>نتایج</h2>
   {% if results.visible %}
   <dl class="meta-grid">
-    <div><dt>میانگین کل (مقیاس ۱ تا ۴)</dt><dd data-overall-average>{{ results.average|persian_digits if results.average is not none else '—' }}</dd></div>
-    <div><dt>تعداد پاسخ‌ها</dt><dd>{{ results.submissions|persian_digits }}</dd></div>
-    <div><dt>دانشجویان شرکت‌کننده</dt><dd>{{ results.participants|persian_digits }}</dd></div>
+    <div><dt>میانگین کل (مقیاس 1 تا 4)</dt><dd data-overall-average>{{ results.average if results.average is not none else '—' }}</dd></div>
+    <div><dt>تعداد پاسخ‌ها</dt><dd>{{ results.submissions }}</dd></div>
+    <div><dt>دانشجویان شرکت‌کننده</dt><dd>{{ results.participants }}</dd></div>
   </dl>
   <div class="table-wrap"><table data-pattern="list"><thead><tr><th>سؤال</th><th>میانگین</th><th>تعداد پاسخ</th></tr></thead><tbody>
   {% for question in results.questions %}
   <tr>
-    <td data-mobile="title" data-label="سؤال">{{ question.text }}</td>
-    <td data-mobile="subtitle" data-label="میانگین" data-question-average>{{ question.average|persian_digits if question.average is not none else '—' }}</td>
-    <td data-mobile="meta" data-label="تعداد پاسخ">{{ question.count|persian_digits }}</td>
+    <td data-mobile="title" data-label="سؤال"><span dir="auto">{{ question.text }}</span></td>
+    <td data-mobile="subtitle" data-label="میانگین" data-question-average>{{ question.average if question.average is not none else '—' }}</td>
+    <td data-mobile="meta" data-label="تعداد پاسخ">{{ question.count }}</td>
   </tr>
   {% endfor %}
   </tbody></table></div>
   <p class="muted">پاسخ‌ها بی‌نام ثبت می‌شوند؛ هیچ شناسه‌ای پاسخ‌ها را به دانشجو مرتبط نمی‌کند و تاریخ ثبت تنها روز پاسخ‌دهی است.</p>
   {% else %}
-  <p class="muted" data-results-hidden>نتایج تنها پس از ثبت حداقل {{ results.minimum|persian_digits }} پاسخ نمایش داده می‌شود. اکنون {{ results.submissions|persian_digits }} پاسخ ثبت شده است.</p>
+  <p class="muted" data-results-hidden>نتایج تنها پس از ثبت حداقل {{ results.minimum }} پاسخ نمایش داده می‌شود. اکنون {{ results.submissions }} پاسخ ثبت شده است.</p>
   {% endif %}
 </section>

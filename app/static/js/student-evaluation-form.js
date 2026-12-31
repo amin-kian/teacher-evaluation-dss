@@ -1,7 +1,7 @@
 (() => {
   // Student answer form: keep a draft per evaluation for this browser tab, show
   // how many questions are answered and mark each question as answered or not.
-  const persianDigits = (value) => String(value).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[digit]);
+  // Counters use English digits, like every other generated number in the UI.
 
   function initForm(form) {
     const key = form.dataset.storageKey;
@@ -46,7 +46,7 @@
         state.textContent = checked ? "پاسخ این سؤال انتخاب شد." : "این سؤال بی‌پاسخ است.";
       });
       if (progress) {
-        progress.textContent = `${persianDigits(answered)} از ${persianDigits(cards.length)} سؤال پاسخ داده شد.`;
+        progress.textContent = `${answered} از ${cards.length} سؤال پاسخ داده شد.`;
       }
     };
 

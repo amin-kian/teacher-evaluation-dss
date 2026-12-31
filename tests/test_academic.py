@@ -296,14 +296,14 @@ def test_department_create_edit_toggle_normalization_and_duplicates(
         data={"name": "گروه آزمایشی", "code": "a"},
     )
     assert invalid_code.status_code == 200
-    assert "۲ تا ۲۰ نویسه" in invalid_code.get_data(as_text=True)
+    assert "2 تا 20 نویسه" in invalid_code.get_data(as_text=True)
     assert Departments.query.count() == 1
 
     add_course(department.id, "مبانی برنامه‌نویسی", "CS101")
     listing = client.get("/admin/departments").get_data(as_text=True)
     assert "گروه کامپیوتر" in listing
     assert "COMP-01" in listing
-    assert "۱" in listing
+    assert "1" in listing
 
     second = add_department("گروه فیزیک", "PHYS")
     response = client.post(
@@ -1350,23 +1350,30 @@ def test_seed_demo_is_idempotent_creates_expected_data_and_logins(app, admin):
     assert "40001" in first.output
     assert "Demo@1234" in first.output
 
-    assert Professors.query.count() == 3
-    assert Students.query.count() == 10
-    assert Departments.query.count() == 2
-    assert Courses.query.count() == 4
+    assert Professors.query.count() == 4
+    assert Students.query.count() == 12
+    assert Departments.query.count() == 3
+    assert Courses.query.count() == 5
     assert Semesters.query.count() == 1
-    assert ClassOfferings.query.count() == 5
+    assert ClassOfferings.query.count() == 6
     assert {department.name for department in Departments.query.all()} == {
         "کامپیوتر",
         "ریاضی",
+        "فیزیک",
     }
     assert {
         professor.personnel_code for professor in Professors.query.all()
-    } == {"9001", "9002", "9003"}
+    } == {"9001", "9002", "9003", "9004"}
     assert {
         student.student_number for student in Students.query.all()
-    } == {f"400{index:02}" for index in range(1, 11)}
-    assert all(user.status == "ACTIVE" for user in Users.query.filter(Users.role != "ADMIN"))
+    } == {f"400{index:02}" for index in range(1, 13)}
+    # Every account status has a demo row, so every badge has something to show.
+    assert {
+        user.status for user in Users.query.filter(Users.role != "ADMIN")
+    } == {"ACTIVE", "PENDING", "REJECTED", "DISABLED"}
+    assert (
+        Users.query.filter_by(username="40011").one().status == "PENDING"
+    )
     assert validate_password("Demo@1234") == "Demo@1234"
     sample_professor_user = Users.query.filter_by(username="9001").one()
     sample_student_user = Users.query.filter_by(username="40001").one()
@@ -1381,7 +1388,11 @@ def test_seed_demo_is_idempotent_creates_expected_data_and_logins(app, admin):
 
     for offering in ClassOfferings.query.all():
         count = active_student_count(offering.id)
-        assert 5 <= count <= 10, (offering.id, count)
+        if offering.is_active:
+            assert 5 <= count <= 10, (offering.id, count)
+        else:
+            # The inactive demo class exists for the «غیرفعال» badge, not a roster.
+            assert count == 0, (offering.id, count)
 
     professor_departments = {}
     for offering, course in (

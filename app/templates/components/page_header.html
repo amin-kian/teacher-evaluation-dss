@@ -11,5 +11,5 @@
 {% set back = back_target() if back_url is none else back_url %}
 {% set extra = caller() if caller is defined else '' %}
 {{ page_nav(crumbs, back, back_label) }}
-<header class="page-header"><div><h1>{{ title }}{% if title_badge %} <span class="badge badge-pending" aria-label="در انتظار بررسی">{{ title_badge|persian_digits }}</span>{% endif %}</h1>{% if subtitle %}<p class="muted">{{ subtitle }}</p>{% endif %}</div>{% if action_url or extra %}<div class="page-header-actions">{% if action_url %}<a class="button {{ action_class }}" href="{{ action_url }}">{{ action_text }}</a>{% endif %}{{ extra }}</div>{% endif %}</header>
+<header class="page-header"><div><h1 dir="auto">{{ title }}{% if title_badge %} <span class="badge badge-pending" aria-label="در انتظار بررسی">{{ title_badge }}</span>{% endif %}</h1>{% if subtitle %}<p class="muted" dir="auto">{{ subtitle }}</p>{% endif %}</div>{% if action_url or extra %}<div class="page-header-actions">{% if action_url %}<a class="button {{ action_class }}" href="{{ action_url }}">{{ action_text }}</a>{% endif %}{{ extra }}</div>{% endif %}</header>
 {%- endmacro %}

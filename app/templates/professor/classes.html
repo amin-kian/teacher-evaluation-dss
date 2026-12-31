@@ -8,15 +8,15 @@
 {% if groups %}
   {% for group in groups %}
   <section class="card semester-group">
-    <h2>{{ group.semester.title }}{% if group.semester.is_active %} {{ badge('نیم‌سال فعال', 'ACTIVE') }}{% endif %}</h2>
+    <h2 dir="auto">{{ group.semester.title }}{% if group.semester.is_active %} {{ badge('نیم‌سال فعال', 'ACTIVE') }}{% endif %}</h2>
     <div class="table-wrap"><table data-pattern="list">
       <thead><tr><th>درس</th><th>کد درس و گروه</th><th>تعداد دانشجویان فعال</th></tr></thead>
       <tbody>
       {% for row in group.classes %}
       <tr>
-        <td data-mobile="title" data-label="درس">{{ row.course.name }}{% if not row.offering.is_active %} {{ badge('کلاس غیرفعال', 'INACTIVE') }}{% endif %}{% if not row.course.is_active %} {{ badge('درس غیرفعال', 'INACTIVE') }}{% endif %}</td>
+        <td data-mobile="title" data-label="درس"><span dir="auto">{{ row.course.name }}</span>{% if not row.offering.is_active %} {{ badge('کلاس غیرفعال', 'INACTIVE') }}{% endif %}{% if not row.course.is_active %} {{ badge('درس غیرفعال', 'INACTIVE') }}{% endif %}</td>
         <td data-mobile="subtitle" data-label="کد درس و گروه"><span class="ltr" dir="ltr">{{ row.course.course_code }}</span> · <span class="ltr" dir="ltr">{{ row.offering.class_code }}</span></td>
-        <td data-mobile="meta" data-label="تعداد دانشجویان فعال">{{ row.student_count|persian_digits }}</td>
+        <td data-mobile="meta" data-label="تعداد دانشجویان فعال">{{ row.student_count }}</td>
       </tr>
       {% endfor %}
       </tbody>

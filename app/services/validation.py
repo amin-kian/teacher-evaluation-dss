@@ -10,11 +10,11 @@ NAME_RE = re.compile(
 )
 ACADEMIC_CODE_RE = re.compile(r"^[A-Z0-9-]{2,20}$")
 CLASS_CODE_RE = re.compile(r"^[A-Z0-9]{1,10}$")
-CODE_ERROR = "کد فقط باید شامل اعداد انگلیسی (۳ تا ۲۰ رقم) باشد."
-PASSWORD_ERROR = "گذرواژه باید ۶ تا ۶۴ نویسه و فقط شامل حروف و اعداد انگلیسی و علائم ! @ # $ % ^ & * _ - . ? باشد."
+CODE_ERROR = "کد فقط باید شامل اعداد انگلیسی (3 تا 20 رقم) باشد."
+PASSWORD_ERROR = "گذرواژه باید 6 تا 64 نویسه و فقط شامل حروف و اعداد انگلیسی و علائم ! @ # $ % ^ & * _ - . ? باشد."
 NAME_ERROR = "نام فقط می‌تواند شامل حروف فارسی یا انگلیسی، فاصله و نیم‌فاصله باشد و نباید عدد داشته باشد."
-ACADEMIC_CODE_ERROR = "کد فقط باید شامل حروف انگلیسی، اعداد انگلیسی و خط تیره (۲ تا ۲۰ نویسه) باشد."
-CLASS_CODE_ERROR = "کد گروه فقط باید شامل حروف و اعداد انگلیسی (حداکثر ۱۰ نویسه) باشد."
+ACADEMIC_CODE_ERROR = "کد فقط باید شامل حروف انگلیسی، اعداد انگلیسی و خط تیره (2 تا 20 نویسه) باشد."
+CLASS_CODE_ERROR = "کد گروه فقط باید شامل حروف و اعداد انگلیسی (حداکثر 10 نویسه) باشد."
 
 
 def validate_code(value):
@@ -58,5 +58,5 @@ def validate_class_code(value):
 def validate_label(value, *, max_length=200, error=None):
     value = normalize_label(value)
     if not value or len(value) > max_length:
-        raise ValueError(error or f"این مقدار باید بین ۱ تا {max_length} نویسه باشد.")
+        raise ValueError(error or f"این مقدار باید بین 1 تا {max_length} نویسه باشد.")
     return value

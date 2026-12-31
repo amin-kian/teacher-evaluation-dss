@@ -9,7 +9,7 @@
 {% call live_list_form(url_for('student.evaluations_list'), query, is_filtered, 'جست‌وجوی درس، استاد یا کد گروه', 'نام درس، نام استاد یا کد گروه') %}
   {{ select_filter('state', 'وضعیت', state_options, state_filter, 'همه وضعیت‌ها') }}
   {{ select_filter('answered', 'پاسخ من', answered_options, answered_filter, 'همه') }}
-  <div class="field"><label for="semester">نیم‌سال</label><select id="semester" name="semester"><option value="all">همه نیم‌سال‌ها</option>{% for semester in semesters %}<option value="{{ semester.id }}" {% if (semester_filter|string) == (semester.id|string) %}selected{% endif %}>{{ semester.title }}{% if semester.is_active %} (فعال){% endif %}</option>{% endfor %}</select></div>
+  <div class="field"><label for="semester">نیم‌سال</label><select id="semester" name="semester"><option value="all">همه نیم‌سال‌ها</option>{% for semester in semesters %}<option dir="auto" value="{{ semester.id }}" {% if (semester_filter|string) == (semester.id|string) %}selected{% endif %}>{{ semester.title }}{% if semester.is_active %} (فعال){% endif %}</option>{% endfor %}</select></div>
 {% endcall %}
 <div class="live-results" data-live-results>{% include 'components/student_evaluation_results.html' %}</div>
 </div>

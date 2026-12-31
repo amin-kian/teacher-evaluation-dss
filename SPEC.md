@@ -52,18 +52,21 @@ These standards apply to every current and future feature.
 2. Every list has live search and live filters: no Apply/Search button; changes apply automatically.
 3. Student numbers and personnel codes (and therefore student/professor usernames) are 3–20 English digits (`0`–`9`) only, stored as text so leading zeros are preserved. The literal `admin` username is reserved for the administrator account and is the only login exception. Passwords use 6–64 English letters, English digits and `! @ # $ % ^ & * _ - . ?`. Human names allow Persian/English letters, spaces and ZWNJ, but no digits.
 4. Normalize Persian text before storage/search: Arabic `ي` to `ی`, Arabic `ك` to `ک`, trim and collapse spaces. Search additionally normalizes Arabic/Persian digits to English digits and ignores ZWNJ and letter case.
-5. Codes and numbers are displayed LTR, including in RTL pages.
+5. Codes and numbers are displayed LTR, including in RTL pages. Every number the system generates — counts, dates, times, statistics — uses English digits (`0`–`9`); Persian digits appear only in text a user typed, and such text always carries `dir="auto"`. A date range is never joined with «تا»: the start and the end are two labelled lines (`شروع:` / `پایان:`), each date wrapped in `<bdi>` so it stays one LTR run.
 6. Every form has Persian labels, help text and inline errors, preserves non-secret values after validation errors, prevents double submission, and uses CSRF protection.
 7. Destructive and status-changing actions use a confirmation modal (never `window.confirm`).
 8. Flash messages use one shared success/error/info component.
 9. UI dates are Jalali via `jdatetime`; database dates remain Gregorian.
 10. Pages are responsive down to 360px, keyboard accessible with visible focus/labels, and use sufficient contrast.
-11. Every table cell carries a `data-label` matching its column header and a `data-mobile` role, so a list whose own column is 639px or narrower drops its header row and stacks every record into one sparse row (title line with its status badge, at most two labelled facts, one primary action plus a «⋯» menu); no page or table scrolls horizontally at 360px and up.
+11. Every table cell carries a `data-label` matching its column header and a `data-mobile` role, so a list whose own column is 639px or narrower drops its header row and stacks every record into one sparse row (title line with its status badge, at most two labelled facts, one footer with at most two actions); no page or table scrolls horizontally at 360px and up. A status badge never wraps or squeezes: its label stays on one line at every width, and the status column is sized from its longest label.
 12. Role navigation is never duplicated per template: menu entries, drawers and dashboard cards all read from `app/navigation.py`.
 13. Server-side validation is authoritative; JavaScript is convenience only.
 14. Every feature includes tests and the README test checklist is kept current.
 15. JavaScript-enhanced actions must still work as plain form posts (flash message plus redirect), never as script-only endpoints; a JSON response is additive and only returned when the request asks for JSON.
 16. Time-dependent states are derived from stored timestamps when read, never stored as extra status values.
+17. A list row is one clickable record. The title holds the only link (`a.row-link`) and that link's overlay covers the whole row, so a click anywhere on the row opens the same page — no Edit or View button, no inline `onclick`. The row's actions sit above the overlay and stay clickable; a row with no target is not clickable and shows no pointer or hover tint. Row links keep the `next` parameter of the list they were opened from, and every edit page stays reachable from its row, its detail page header or its workspace header.
+18. A row offers at most two actions, both visible, rendered by the shared `row_actions(actions)` component as labelled buttons with the primary, secondary or danger variant: no `⋯` overflow menu, no icon-only button. Rare or destructive work that does not fit belongs on the detail or edit page, never behind a disclosure in the row.
+19. An evaluation state has one label set across the whole application: «زمان‌بندی‌شده», «باز» and «بسته‌شده» — in lists, filters, tiles, tests and documents.
 
 ## Workflow
 These rules apply to every change in this repository.
@@ -74,3 +77,4 @@ These rules apply to every change in this repository.
 4. A change is finished only when `pytest` is green, the documents that describe the behaviour (`README.md`, `DESIGN.md`, this file) are updated in the same commit, and the commit is pushed to `origin`.
 5. Browser layout tests live in `tests/e2e/` and are opt-in: `pytest` skips them by default, while `pytest -m e2e` runs them after `playwright install chromium`.
 6. Before committing, check `git status` for untracked scratch files and remove them.
+7. The last step of every task is `./scripts/ship.sh "<English conventional commit message>"`: it runs the whole suite, then commits and pushes. A failing test, a refused commit or a push waiting for approval is reported explicitly in the task summary together with the full script output; it is never skipped silently.

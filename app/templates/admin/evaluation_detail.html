@@ -6,13 +6,13 @@
 {{ page_header(course.name, course.course_code ~ ' — گروه ' ~ offering.class_code, url_for('evaluation.evaluation_edit', evaluation_id=evaluation.id, next=current_url()), 'ویرایش', trail=[('ارزشیابی کلاس‌ها', url_for('evaluation.evaluations_list'))], action_class='button-secondary') }}
 <section class="card">
   <dl class="meta-grid">
-    <div><dt>استاد</dt><dd>{{ professor.first_name }} {{ professor.last_name }} <span class="ltr" dir="ltr">{{ professor.personnel_code }}</span></dd></div>
-    <div><dt>نیم‌سال</dt><dd>{{ semester.title }}</dd></div>
-    <div><dt>پرسش‌نامه</dt><dd><a href="{{ url_for('evaluation.question_set_detail', set_id=question_set.id) }}">{{ question_set.title }}</a> <span class="ltr" dir="ltr">{{ question_set.version }}</span></dd></div>
+    <div><dt>استاد</dt><dd><span dir="auto">{{ professor.first_name }} {{ professor.last_name }}</span> <span class="ltr" dir="ltr">{{ professor.personnel_code }}</span></dd></div>
+    <div><dt>نیم‌سال</dt><dd><span dir="auto">{{ semester.title }}</span></dd></div>
+    <div><dt>پرسش‌نامه</dt><dd><a dir="auto" href="{{ url_for('evaluation.question_set_detail', set_id=question_set.id) }}">{{ question_set.title }}</a> <bdi dir="auto">{{ question_set.version }}</bdi></dd></div>
     <div><dt>وضعیت</dt><dd>{{ badge(state_label, state_badge) }}</dd></div>
-    <div><dt>بازه پاسخ‌دهی (تهران)</dt><dd>{{ evaluation.opens_at|tehran }} تا {{ evaluation.closes_at|tehran }}</dd></div>
-    <div><dt>پاسخ‌های ثبت‌شده</dt><dd data-submission-count>{{ submissions|persian_digits }}</dd></div>
-    <div><dt>دانشجویان شرکت‌کننده</dt><dd>{{ participants|persian_digits }}</dd></div>
+    <div><dt>بازه پاسخ‌دهی (تهران)</dt><dd><span class="meta-line"><span class="meta-key">شروع:</span> <bdi class="ltr" dir="ltr">{{ evaluation.opens_at|tehran }}</bdi></span><span class="meta-line"><span class="meta-key">پایان:</span> <bdi class="ltr" dir="ltr">{{ evaluation.closes_at|tehran }}</bdi></span></dd></div>
+    <div><dt>پاسخ‌های ثبت‌شده</dt><dd data-submission-count>{{ submissions }}</dd></div>
+    <div><dt>دانشجویان شرکت‌کننده</dt><dd>{{ participants }}</dd></div>
   </dl>
   <div class="actions">
     {% if can_open %}

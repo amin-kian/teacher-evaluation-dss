@@ -471,7 +471,7 @@ def test_student_list_shows_only_evaluations_of_attended_classes(app):
     assert f'href="/student/evaluations/{own.id}"' in html
     assert f"/student/evaluations/{foreign.id}" not in html
     assert "ساختمان داده‌ها" not in html
-    assert "۱ ارزشیابی پیدا شد." in html
+    assert "1 ارزشیابی پیدا شد." in html
     assert active_nav_keys(html) == {"student-evaluations"}
 
 
@@ -487,7 +487,7 @@ def test_student_list_of_a_bare_account_is_empty(app):
     client = student_client(app, "40099")
     html = client.get("/student/evaluations").get_data(as_text=True)
     assert "ارزشیابی‌ای پیدا نشد" in html
-    assert "۰ ارزشیابی پیدا شد." in html
+    assert "0 ارزشیابی پیدا شد." in html
 
 
 def test_student_list_filters_by_answer_state_and_search(app):
@@ -522,7 +522,7 @@ def test_student_list_filters_by_answer_state_and_search(app):
     )
     assert f'href="/student/evaluations/{pending.id}"' in search_html
     assert f'href="/student/evaluations/{answered.id}"' not in search_html
-    assert "۱ ارزشیابی پیدا شد." in search_html
+    assert "1 ارزشیابی پیدا شد." in search_html
 
 
 
@@ -555,11 +555,11 @@ def test_student_list_paginates_and_clamps_the_page_number(app):
         enroll(student, offering)
     client = student_client(app)
     first = client.get("/student/evaluations").get_data(as_text=True)
-    assert "۱۶ ارزشیابی پیدا شد." in first
+    assert "16 ارزشیابی پیدا شد." in first
     assert 'data-page="1"' in first
     second = client.get("/student/evaluations?page=2").get_data(as_text=True)
     assert 'data-page="2"' in second
-    assert "۱۶ ارزشیابی پیدا شد." in second
+    assert "16 ارزشیابی پیدا شد." in second
     clamped = client.get("/student/evaluations?page=99").get_data(as_text=True)
     assert 'data-page="2"' in clamped
 
@@ -593,7 +593,7 @@ def test_student_list_defaults_to_the_active_semester_and_widens_with_all(app):
     history_html = client.get("/student/evaluations?semester=all").get_data(as_text=True)
     assert f'href="/student/evaluations/{active_evaluation.id}"' in history_html
     assert f'href="/student/evaluations/{past_evaluation.id}"' in history_html
-    assert "۲ ارزشیابی پیدا شد." in history_html
+    assert "2 ارزشیابی پیدا شد." in history_html
 
 
 
@@ -625,7 +625,7 @@ def test_answer_form_renders_every_active_question_with_its_options(app):
     assert f'action="/student/evaluations/{evaluation.id}/submit"' in html
     assert 'name="csrf_token"' in html
     assert "بی‌نام ثبت می‌شود" in html
-    assert "۰ از ۲ سؤال پاسخ داده شد." in html
+    assert "0 از 2 سؤال پاسخ داده شد." in html
     assert active_nav_keys(html) == {"student-evaluations"}
 
 
@@ -673,7 +673,7 @@ def test_submit_requires_an_answer_for_every_question(app):
     assert "data-form-error" in html
     assert counts() == (0, 0, 0)
     # The one answer the student picked is kept so nothing is lost.
-    assert "۱ از ۲ سؤال پاسخ داده شد." in html
+    assert "1 از 2 سؤال پاسخ داده شد." in html
     assert "checked" in html
 
 

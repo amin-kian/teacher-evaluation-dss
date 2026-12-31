@@ -1,7 +1,7 @@
 {% macro pagination(page, page_count, endpoint, params={}) -%}
 {% if page_count > 1 %}<nav class="pagination" aria-label="صفحه‌بندی">
   {% if page > 1 %}<a href="{{ url_for(endpoint, page=page-1 if page > 2 else none, **params) }}">صفحهٔ قبل</a>{% endif %}
-  <span>صفحهٔ {{ page|persian_digits }} از {{ page_count|persian_digits }}</span>
+  <span>صفحهٔ {{ page }} از {{ page_count }}</span>
   {% if page < page_count %}<a href="{{ url_for(endpoint, page=page+1, **params) }}">صفحهٔ بعد</a>{% endif %}
 </nav>{% endif %}
 {%- endmacro %}

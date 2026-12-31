@@ -3,7 +3,7 @@
 {% from 'components/badge.html' import badge %}
 <article class="question-card" id="question-{{ question.id }}" data-question-item data-question-id="{{ question.id }}" tabindex="-1">
   <header class="question-card-head">
-    <span class="badge badge-role" data-question-number>سؤال {{ question.display_order|persian_digits }}</span>
+    <span class="badge badge-role" data-question-number>سؤال {{ question.display_order }}</span>
     <span data-question-status>{{ badge('فعال' if question.is_active else 'غیرفعال', 'ACTIVE' if question.is_active else 'INACTIVE') }}</span>
     {% if editable %}<span class="question-card-state" data-question-state role="status" aria-live="polite"></span>{% endif %}
   </header>
@@ -12,7 +12,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
     <div class="field">
-      <label class="visually-hidden" for="question-text-{{ question.id }}">متن سؤال {{ question.display_order|persian_digits }}</label>
+      <label class="visually-hidden" for="question-text-{{ question.id }}">متن سؤال {{ question.display_order }}</label>
       <textarea id="question-text-{{ question.id }}" name="text" rows="2" maxlength="500" required data-question-text>{{ question.text }}</textarea>
       <small class="field-error" data-question-error hidden></small>
     </div>
@@ -22,10 +22,10 @@
     </div>
   </form>
   {% else %}
-  <p class="question-text">{{ question.text }}</p>
+  <p class="question-text" dir="auto">{{ question.text }}</p>
   {% endif %}
   <ul class="option-list" aria-label="گزینه‌های پاسخ">
-    {% for option in options %}<li>{{ option.text }} <span class="muted">({{ option.score|persian_digits }})</span></li>{% endfor %}
+    {% for option in options %}<li>{{ option.text }} <span class="muted">({{ option.score }})</span></li>{% endfor %}
   </ul>
   {% if editable %}
   <div class="actions question-actions">

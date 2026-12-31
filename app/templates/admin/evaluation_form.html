@@ -14,12 +14,12 @@
       {% if locked %}
       <label>کلاس</label>
       <input type="hidden" name="class_offering_id" value="{{ record.class_offering_id }}">
-      <p class="field-static" data-locked-field>{{ locked_class_label }}</p>
+      <p class="field-static" data-locked-field dir="auto">{{ locked_class_label }}</p>
       {% else %}
       <label for="class_offering_id">کلاس</label>
       <select id="class_offering_id" name="class_offering_id" aria-describedby="class_offering_id-help" {% if field_errors.get('class_offering_id') %}aria-invalid="true"{% endif %} required>
         <option value="">انتخاب کلاس</option>
-        {% for offering, course, professor, semester in classes %}<option value="{{ offering.id }}" {% if (values.get('class_offering_id', '')|string) == (offering.id|string) %}selected{% endif %}>{{ course.name }} — گروه {{ offering.class_code }} — {{ professor.first_name }} {{ professor.last_name }} — {{ semester.title }}</option>{% endfor %}
+        {% for offering, course, professor, semester in classes %}<option dir="auto" value="{{ offering.id }}" {% if (values.get('class_offering_id', '')|string) == (offering.id|string) %}selected{% endif %}>{{ course.name }} — گروه {{ offering.class_code }} — {{ professor.first_name }} {{ professor.last_name }} — {{ semester.title }}</option>{% endfor %}
       </select>
       {% endif %}
       <small class="help-text" id="class_offering_id-help">{% if locked %}پس از ثبت اولین پاسخ، کلاس قابل تغییر نیست.{% else %}هر کلاس تنها یک ارزشیابی دارد؛ کلاس‌های دارای ارزشیابی در این فهرست نیستند.{% endif %}</small>
@@ -29,12 +29,12 @@
       {% if locked %}
       <label>پرسش‌نامه</label>
       <input type="hidden" name="question_set_id" value="{{ record.question_set_id }}">
-      <p class="field-static" data-locked-field>{{ locked_set_label }}</p>
+      <p class="field-static" data-locked-field dir="auto">{{ locked_set_label }}</p>
       {% else %}
       <label for="question_set_id">پرسش‌نامه</label>
       <select id="question_set_id" name="question_set_id" aria-describedby="question_set_id-help" {% if field_errors.get('question_set_id') %}aria-invalid="true"{% endif %} required>
         <option value="">انتخاب پرسش‌نامه</option>
-        {% for question_set in question_sets %}<option value="{{ question_set.id }}" {% if (values.get('question_set_id', '')|string) == (question_set.id|string) %}selected{% endif %}>{{ question_set.title }} — نسخه {{ question_set.version }}{% if question_set.status != 'PUBLISHED' %} ({{ question_set.status }}){% endif %}</option>{% endfor %}
+        {% for question_set in question_sets %}<option dir="auto" value="{{ question_set.id }}" {% if (values.get('question_set_id', '')|string) == (question_set.id|string) %}selected{% endif %}>{{ question_set.title }} — نسخه {{ question_set.version }}{% if question_set.status != 'PUBLISHED' %} ({{ question_set.status }}){% endif %}</option>{% endfor %}
       </select>
       {% endif %}
       <small class="help-text" id="question_set_id-help">{% if locked %}پس از ثبت اولین پاسخ، پرسش‌نامه قابل تغییر نیست.{% else %}فقط پرسش‌نامه‌های منتشرشده قابل انتخاب هستند.{% endif %}</small>
@@ -59,10 +59,10 @@
         <label for="opens_hour">ساعت شروع (تهران)</label>
         <div class="date-selects">
           <select id="opens_hour" name="opens_hour" aria-label="ساعت شروع" {% if field_errors.get('opens_hour') %}aria-invalid="true"{% endif %} {% if now_selected %}disabled{% endif %} required>
-            {% for hour in hours %}<option value="{{ hour }}" {% if (values.get('opens_hour', '')|string) == (hour|string) %}selected{% endif %}>{{ '%02d'|format(hour)|persian_digits }}</option>{% endfor %}
+            {% for hour in hours %}<option value="{{ hour }}" {% if (values.get('opens_hour', '')|string) == (hour|string) %}selected{% endif %}>{{ '%02d'|format(hour) }}</option>{% endfor %}
           </select>
           <select id="opens_minute" name="opens_minute" aria-label="دقیقه شروع" {% if now_selected %}disabled{% endif %} required>
-            {% for minute in minutes %}<option value="{{ minute }}" {% if (values.get('opens_minute', '')|string) == (minute|string) %}selected{% endif %}>{{ '%02d'|format(minute)|persian_digits }}</option>{% endfor %}
+            {% for minute in minutes %}<option value="{{ minute }}" {% if (values.get('opens_minute', '')|string) == (minute|string) %}selected{% endif %}>{{ '%02d'|format(minute) }}</option>{% endfor %}
           </select>
         </div>
         {% if field_errors.get('opens_hour') %}<small class="field-error" id="opens_hour-error">{{ field_errors.opens_hour }}</small>{% endif %}
@@ -73,10 +73,10 @@
       <label for="closes_hour">ساعت پایان (تهران)</label>
       <div class="date-selects">
         <select id="closes_hour" name="closes_hour" aria-label="ساعت پایان" {% if field_errors.get('closes_hour') %}aria-invalid="true"{% endif %} required>
-          {% for hour in hours %}<option value="{{ hour }}" {% if (values.get('closes_hour', '')|string) == (hour|string) %}selected{% endif %}>{{ '%02d'|format(hour)|persian_digits }}</option>{% endfor %}
+          {% for hour in hours %}<option value="{{ hour }}" {% if (values.get('closes_hour', '')|string) == (hour|string) %}selected{% endif %}>{{ '%02d'|format(hour) }}</option>{% endfor %}
         </select>
         <select id="closes_minute" name="closes_minute" aria-label="دقیقه پایان" required>
-          {% for minute in minutes %}<option value="{{ minute }}" {% if (values.get('closes_minute', '')|string) == (minute|string) %}selected{% endif %}>{{ '%02d'|format(minute)|persian_digits }}</option>{% endfor %}
+          {% for minute in minutes %}<option value="{{ minute }}" {% if (values.get('closes_minute', '')|string) == (minute|string) %}selected{% endif %}>{{ '%02d'|format(minute) }}</option>{% endfor %}
         </select>
       </div>
       {% if field_errors.get('closes_hour') %}<small class="field-error" id="closes_hour-error">{{ field_errors.closes_hour }}</small>{% endif %}

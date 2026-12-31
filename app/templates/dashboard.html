@@ -13,7 +13,7 @@
       <p class="muted">{% if current_user.role == 'ADMIN' %}از این پیشخوان بخش‌های مدیریت کاربران و ساختار آموزشی را پیگیری کنید.{% elif current_user.role == 'PROFESSOR' %}وضعیت کلاس‌های خود در نیم‌سال فعال را ببینید.{% else %}کلاس‌هایی که در آن‌ها ثبت‌نام فعال دارید را ببینید.{% endif %}</p>
       <p class="hub-hero-meta">
         {% if role_label %}<span class="badge badge-role">{{ role_label }}</span>{% endif %}
-        <span class="hub-date ltr" dir="ltr">{{ today_jalali|persian_digits }}</span>
+        <span class="hub-date ltr" dir="ltr">{{ today_jalali }}</span>
       </p>
     </div>
   </section>

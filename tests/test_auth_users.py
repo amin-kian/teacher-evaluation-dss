@@ -103,7 +103,7 @@ def test_invalid_credential_codes_rejected_on_server(client, code):
 @pytest.mark.parametrize("password", ["رمزpass1", "pass۱۲۳", "pass١٢٣", "pass word", "pass+123", "short"])
 def test_invalid_password_rejected_on_server(client, password):
     response = post_register(client, password=password)
-    assert "گذرواژه باید ۶ تا ۶۴ نویسه" in response.get_data(as_text=True)
+    assert "گذرواژه باید 6 تا 64 نویسه" in response.get_data(as_text=True)
     assert Users.query.count() == 0
 
 

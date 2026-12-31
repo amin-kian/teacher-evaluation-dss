@@ -2,6 +2,10 @@
 * { box-sizing: border-box; }
 html { min-width: 320px; }
 body { margin: 0; min-height: 100vh; background: var(--color-bg); color: var(--color-text); font-family: Vazirmatn, "Segoe UI", Tahoma, system-ui, sans-serif; line-height: 1.75; }
+/* One family for the whole page: a Jalali date inside a card, a code in an
+   input and a badge label are drawn by the same Vazirmatn as the Persian text
+   around them, so nothing looks pasted in from another font. */
+bdi, [dir="ltr"], .ltr, .badge, button, input, select, textarea { font-family: inherit; }
 a { color: var(--color-accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 button, input, select { font: inherit; }
@@ -137,17 +141,16 @@ h2 { font-size: 1.15rem; }
 .button-small { min-height: 36px; padding: .25rem .7rem; font-size: .9rem; }
 .inline-form { display: inline-flex; margin: 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-top: .45rem; }
-/* ---------- Row actions: one visible action, the rest behind «⋯» ---------- */
-/* A row keeps a single primary action; the rare or destructive ones live in a
-   «⋯» disclosure. Its panel floats above the row instead of taking part in the
-   layout, so it never widens a column and is never clipped by a scroll box. */
-.row-menu { position: relative; display: inline-flex; }
-.row-menu-toggle { list-style: none; color: var(--color-muted); font-size: 1.15rem; line-height: 1; }
-.row-menu-toggle::-webkit-details-marker { display: none; }
-.row-menu-toggle:hover, .row-menu[open] .row-menu-toggle { color: var(--color-text); border-color: var(--color-accent); }
-.row-menu-list { position: absolute; z-index: 30; inset-inline-end: 0; top: calc(100% + .3rem); display: grid; gap: .4rem; min-width: 11rem; max-width: min(18rem, calc(100vw - 2rem)); max-height: 60vh; overflow-y: auto; margin: 0; padding: .45rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 9px; box-shadow: 0 10px 24px #172b3226; }
-.row-menu-list form { display: grid; margin: 0; }
-.row-menu-list .button { width: 100%; }
+/* ---------- Row actions: at most two buttons, always visible ---------- */
+/* Every action a row offers is a real button in one bar: the primary one first,
+   a rare or destructive one next to it. Both share the same height, padding and
+   minimum width so rows line up column for column, and neither wraps — a label
+   broken mid-word («غیرفعا/ل‌کردن») is rubble, not a label. The bar sits above
+   the stretched row link (`z-index: 1`), so a button stays clickable. */
+.row-actions { position: relative; z-index: 1; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+.row-actions .row-action-form { display: flex; margin: 0; }
+.row-actions .row-action { justify-content: center; min-width: 5.5rem; min-height: 36px; padding: .25rem .7rem; white-space: nowrap; }
+.row-note { position: relative; z-index: 1; display: inline-block; font-size: .88rem; }
 .alert { margin: 0 0 1rem; padding: .8rem 1rem; border: 1px solid; border-radius: 9px; }
 .alert-error { color: #802f2d; background: #fff1f0; border-color: #e8c2bf; }
 .alert-success { color: #205e45; background: #edf8f1; border-color: #bfdcc9; }
@@ -166,6 +169,27 @@ th, td { padding: .7rem .8rem; border-bottom: 1px solid var(--color-border); ver
 th { background: var(--color-surface-soft); color: var(--color-muted); font-size: .86rem; font-weight: 700; }
 td { overflow-wrap: anywhere; }
 tbody tr:last-child td { border-bottom: 0; }
+/* ---------- The whole row is the link (stretched link) ---------- */
+/* The title cell carries the one real `<a class="row-link">` of the row; its
+   `::after` overlay covers the whole row, so a tap anywhere on the row opens the
+   same page and the row needs no script and no inline `onclick`. The actions bar
+   keeps `position: relative; z-index: 1` and therefore stays clickable above the
+   overlay. A row without a link gets neither the pointer nor the hover tint, so
+   nothing that is not clickable looks clickable. */
+.table-wrap tbody tr { position: relative; }
+.row-link { color: inherit; text-decoration: none; }
+.row-link:hover { color: var(--color-accent); text-decoration: underline; }
+.row-link::after { content: ""; position: absolute; inset: 0; z-index: 0; }
+.table-wrap tbody tr:has(.row-link) { cursor: pointer; }
+.table-wrap tbody tr:has(.row-link):hover td { background: var(--color-row-hover); }
+/* The focus ring belongs to the row, not to its title: the whole card lights up
+   so the keyboard user can see which record Enter will open. */
+.table-wrap tbody tr:has(.row-link:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: -2px; border-radius: var(--radius); }
+.table-wrap tbody tr:has(.row-link:focus-visible) td { background: var(--color-row-hover); }
+/* Lines inside one cell (a question set, a start, an end, a response count) stack
+   instead of being glued together with a connector like «تا». */
+.meta-line { display: block; }
+.meta-key { color: var(--color-muted); }
 /* The corner cells round with the table, so no square background pokes out. */
 .table-wrap thead th:first-child { border-start-start-radius: calc(var(--radius) - 1px); }
 .table-wrap thead th:last-child { border-start-end-radius: calc(var(--radius) - 1px); }
@@ -174,17 +198,27 @@ tbody tr:last-child td { border-bottom: 0; }
 /* A list with an action column keeps it as narrow as its buttons: `width: 1%`
    asks the browser for the smallest column that still fits them, so the facts
    keep the width. The buttons keep their words whole — a label that answers a
-   narrow column by breaking mid-word («ویر/ایش») is rubble, not an ellipsis. */
+   narrow column by breaking mid-word («ویر/ایش») is rubble, not a label. */
 .table-wrap:has(td[data-mobile="actions"]) thead th:last-child { width: 1%; }
 .table-wrap td[data-mobile="actions"] { overflow-wrap: normal; }
-.table-wrap td[data-mobile="actions"] .actions { flex-wrap: nowrap; }
-.table-wrap td[data-mobile="actions"] .actions > * { white-space: nowrap; }
+/* Column widths come from the markup through <colgroup>, in rem: the status
+   column is as wide as its longest label («زمان‌بندی‌شده») so the badge never
+   squeezes and the column does not jump between pages; the tick box keeps its
+   own column. */
+.table-wrap col.col-status { width: 9.5rem; }
+.table-wrap col.col-actions { width: 1%; }
+.table-wrap col.col-check { width: 42px; }
 /* Between the card breakpoint and a full desktop the table shares the viewport
    with the 260px sidebar, so cells get a little less side padding. */
 @media (max-width: 1279px) {
   th, td { padding: .7rem .5rem; }
 }
-.badge { display: inline-flex; align-items: center; padding: .13rem .6rem; border-radius: 99px; background: var(--color-surface-soft); color: var(--color-muted); font-size: .85rem; font-weight: 650; }
+/* A badge is one line of text in a pill: it never wraps and never squeezes, so
+   «زمان‌بندی‌شده» stays one word-shaped pill at every width. `min-width:
+   max-content` gives it the room its label needs; `white-space: nowrap` and
+   `word-break: keep-all` stop a narrow column from breaking it between letters;
+   `flex: none` stops a flex parent from shrinking it. */
+.badge { display: inline-flex; align-items: center; flex: none; width: fit-content; min-width: max-content; padding: .13rem .6rem; border-radius: 99px; background: var(--color-surface-soft); color: var(--color-muted); font-size: .85rem; font-weight: 650; line-height: 1.7; white-space: nowrap; word-break: keep-all; overflow-wrap: normal; }
 .badge-active { background: #e7f5ed; color: #246b4f; }
 .badge-pending { background: #fff5dd; color: var(--color-pending); }
 .badge-rejected, .badge-disabled { background: #fcebea; color: #903634; }
@@ -343,12 +377,12 @@ tbody tr:last-child td { border-bottom: 0; }
   .table-wrap td[data-mobile="subtitle"]:empty,
   .table-wrap td[data-mobile="meta"]:empty { display: none; }
   .table-wrap td[data-mobile="actions"] { grid-column: 1 / -1; grid-row: 4; margin-top: .25rem; padding-top: .6rem; border-top: 1px solid var(--color-border); }
-  .table-wrap td[data-mobile="actions"] .actions { margin-top: 0; }
-  /* The footer keeps the action at its natural size; the «⋯» menu sits at the
-     far end of the row instead of stretching the button. */
-  .table-wrap td[data-mobile="actions"] .actions > .button,
-  .table-wrap td[data-mobile="actions"] .actions > form { flex: 0 1 auto; }
-  .table-wrap td[data-mobile="actions"] .actions > .row-menu { margin-inline-start: auto; }
+  /* An action cell with nothing in it prints no hairline and no empty footer. */
+  .table-wrap td[data-mobile="actions"]:not(:has(*)) { display: none; }
+  /* Two buttons share the footer equally: same width, same height, one line. */
+  .table-wrap td[data-mobile="actions"] .row-actions { width: 100%; }
+  .table-wrap td[data-mobile="actions"] .row-actions > * { flex: 1 1 0; min-width: 0; }
+  .table-wrap td[data-mobile="actions"] .row-actions .row-action { width: 100%; min-width: 0; }
   /* A tick box heads the row, in front of the title. */
   .table-wrap tr:has(> td[data-mobile="check"]) { grid-template-columns: auto minmax(0, 1fr) auto; }
   .table-wrap tr:has(> td[data-mobile="check"]) > td[data-mobile="check"] { grid-column: 1; }

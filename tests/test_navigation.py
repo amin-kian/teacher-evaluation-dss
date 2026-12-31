@@ -119,8 +119,9 @@ def active_nav_keys(html):
 
 
 def tile_value(html, key):
+    # The value span carries `dir="auto"` when the tile shows a user-typed title.
     match = re.search(
-        r'data-stat-tile="%s".*?data-stat-value>(.*?)<' % re.escape(key),
+        r'data-stat-tile="%s".*?data-stat-value[^>]*>(.*?)<' % re.escape(key),
         html,
         re.DOTALL,
     )
@@ -391,15 +392,26 @@ def test_drawer_script_replaces_the_old_navbar_toggle():
         assert token in script, token
 
 
-def test_row_menu_script_closes_the_disclosure_like_a_menu():
-    """The «⋯» panel is a <details>, so it opens without JavaScript at all; but
-    a floating panel also has to close like a menu — Escape, a click elsewhere,
-    and one at a time — or two of them overlap above the rows."""
+def test_row_actions_are_plain_links_and_forms_without_any_menu_script():
+    """A row is one stretched link plus up to two real buttons; nothing is hidden
+    behind a disclosure, so the «⋯» menu and its script are gone for good."""
     script = (ROOT / "app" / "static" / "js" / "app.js").read_text("utf-8")
-    assert "[data-row-menu]" in script
-    assert "menu.open = false" in script
-    assert 'document.addEventListener("toggle"' in script
-    assert 'event.key !== "Escape"' in script
+    assert "[data-row-menu]" not in script
+    assert "aria-haspopup" not in script
+    assert "closeRowMenus" not in script
+
+    component = (TEMPLATES / "components" / "row_actions.html").read_text("utf-8")
+    assert "row_menu" not in component
+    assert "⋯" not in component
+    assert "actions[:2]" in component
+    assert 'class="row-actions"' in component
+    assert 'name="csrf_token"' in component
+    assert "data-confirm" in component
+
+    for relative_path in TABLE_TEMPLATES:
+        text = (TEMPLATES / relative_path).read_text("utf-8")
+        assert "row_menu" not in text, relative_path
+        assert "⋯" not in text, relative_path
 
 
 # ---------------------------------------------------------------------------
@@ -414,13 +426,15 @@ def test_admin_dashboard_tiles_and_cards_match_the_database(app, admin):
     html = client.get("/admin").get_data(as_text=True)
 
     assert "خوش آمدید، مدیر سیستم" in html
-    assert tile_value(html, "active_users") == "۱۴"
-    assert tile_value(html, "pending_approvals") == "۰"
-    assert tile_value(html, "active_semester_classes") == "۵"
-    assert tile_value(html, "open_evaluations") == "۱"
-    assert tile_value(html, "scheduled_evaluations") == "۰"
+    assert tile_value(html, "active_users") == "14"
+    # The demo set keeps one pending sign-up and one scheduled evaluation, so the
+    # tiles for those states show a real number instead of a permanent zero.
+    assert tile_value(html, "pending_approvals") == "1"
+    assert tile_value(html, "active_semester_classes") == "6"
+    assert tile_value(html, "open_evaluations") == "1"
+    assert tile_value(html, "scheduled_evaluations") == "1"
     assert 'data-stat-tile="draft_evaluations"' not in html
-    assert tile_value(html, "published_question_sets") == "۱"
+    assert tile_value(html, "published_question_sets") == "1"
     assert tile_value(html, "active_semester") == "نیم‌سال اول ۱۴۰۵-۱۴۰۶"
     assert "data-semester-warning" not in html
 
@@ -448,7 +462,7 @@ def test_admin_dashboard_warns_when_no_semester_is_active(app, admin):
     assert "data-semester-warning" in html
     assert "نیم‌سال فعالی تعیین نشده" in html
     assert 'href="/admin/semesters"' in html
-    assert tile_value(html, "active_semester_classes") == "۰"
+    assert tile_value(html, "active_semester_classes") == "0"
     assert 'data-stat-tile="active_semester"' not in html
 
 
@@ -457,15 +471,15 @@ def test_pending_badge_and_tile_follow_the_live_pending_count(app, admin):
     login_admin(client)
     empty = client.get("/admin").get_data(as_text=True)
     assert "nav-item-badge" not in empty
-    assert tile_value(empty, "pending_approvals") == "۰"
+    assert tile_value(empty, "pending_approvals") == "0"
     assert "stat-tile-accent" not in empty
 
     first = add_pending("50001")
     add_pending("9002", role="PROFESSOR")
     html = client.get("/admin").get_data(as_text=True)
     assert "nav-item-badge" in html
-    assert re.search(r'data-nav-item="approvals".*?nav-item-badge[^>]*>۲<', html, re.DOTALL)
-    assert tile_value(html, "pending_approvals") == "۲"
+    assert re.search(r'data-nav-item="approvals".*?nav-item-badge[^>]*>2<', html, re.DOTALL)
+    assert tile_value(html, "pending_approvals") == "2"
     assert "stat-tile-accent" in html
     tile = re.search(r'<a [^>]*data-stat-tile="pending_approvals"[^>]*', html).group(0)
     assert 'href="/admin/approvals"' in tile
@@ -475,7 +489,7 @@ def test_pending_badge_and_tile_follow_the_live_pending_count(app, admin):
     db.session.commit()
     remaining = client.get("/admin").get_data(as_text=True)
     assert re.search(
-        r'data-nav-item="approvals".*?nav-item-badge[^>]*>۱<', remaining, re.DOTALL
+        r'data-nav-item="approvals".*?nav-item-badge[^>]*>1<', remaining, re.DOTALL
     )
 
 
@@ -488,8 +502,8 @@ def test_member_hubs_show_my_classes_tile_card_and_empty_state(app, admin):
     assert 'href="/student/evaluations"' in student_html
     assert hub_cards(student_html) == ["student-classes", "student-evaluations"]
     assert quick_action_keys(student_html) == []
-    assert re.search(r"[۰-۹]", tile_value(student_html, "my_classes"))
-    assert re.search(r"[۰-۹]", tile_value(student_html, "pending_evaluations"))
+    assert re.search(r"[0-9]", tile_value(student_html, "my_classes"))
+    assert re.search(r"[0-9]", tile_value(student_html, "pending_evaluations"))
     assert "data-semester-warning" not in student_html
     assert 'class="sidebar"' not in student_html
 
@@ -519,8 +533,8 @@ def test_member_hubs_show_my_classes_tile_card_and_empty_state(app, admin):
     empty_client = app.test_client()
     assert login(empty_client, "40099").status_code == 302
     empty_html = empty_client.get("/student").get_data(as_text=True)
-    assert tile_value(empty_html, "my_classes") == "۰"
-    assert tile_value(empty_html, "pending_evaluations") == "۰"
+    assert tile_value(empty_html, "my_classes") == "0"
+    assert tile_value(empty_html, "pending_evaluations") == "0"
     assert "کلاسی برای نمایش نیست" in empty_html
     assert 'href="/student/classes"' in empty_html
     assert 'href="/student/evaluations"' in empty_html
@@ -556,8 +570,13 @@ def test_every_row_names_its_card_title_and_actions(relative_path):
     action_cells = re.findall(r"<td\b[^>]*data-label=\"عملیات\"[^>]*>", text)
     for cell in action_cells:
         assert 'data-mobile="actions"' in cell, (relative_path, cell)
-    if "row_menu" in text:
+    if "row_actions" in text:
         assert "components/row_actions.html" in text, relative_path
+    # The tick-box list keeps its own leading column declared in the colgroup.
+    head_cells = re.findall(r"<th\b", re.search(r"<thead>(.*?)</thead>", text, re.DOTALL).group(1))
+    colgroup = re.search(r"<colgroup>(.*?)</colgroup>", text, re.DOTALL)
+    if colgroup:
+        assert len(re.findall(r"<col\b", colgroup.group(1))) == len(head_cells), relative_path
 
 
 def test_rendered_lists_never_emit_unlabelled_cells(app, admin):
@@ -617,7 +636,7 @@ def test_css_fixes_overflow_at_the_source_instead_of_clipping_it():
     assert ".ltr {" in css and "nowrap" not in css.split(".ltr {")[1].split("}")[0]
 
 
-def test_css_ships_the_calm_card_layout_and_the_row_menu():
+def test_css_ships_the_calm_card_layout_and_the_stretched_row_link():
     css = (ROOT / "app" / "static" / "css" / "app.css").read_text("utf-8")
     # A narrow list stacks into rows: one grid row per record, no header row.
     card_block = css.split("@container list (max-width: 639px)")[1]
@@ -628,12 +647,17 @@ def test_css_ships_the_calm_card_layout_and_the_row_menu():
         'data-mobile="title"',
         'data-mobile="status"',
         'data-mobile="actions"',
-        ".row-menu",
-        ".row-menu-list",
+        ".row-actions",
+        ".row-link",
     ):
         assert token in css, token
-    # The mobile card keeps one visible action; the rest lives in the disclosure.
-    assert ".row-menu-toggle::-webkit-details-marker" in css
+    # The row is one stretched link; the actions bar floats above the overlay so
+    # a button stays clickable, and the menu markup is gone.
+    assert ".row-link::after" in css
+    assert "position: relative" in css.split(".table-wrap tbody tr {")[1].split("}")[0]
+    assert "z-index: 1" in css.split(".row-actions {")[1].split("}")[0]
+    assert ".row-menu" not in css
+    assert "row-menu-toggle" not in css
 
 
 # ---------------------------------------------------------------------------

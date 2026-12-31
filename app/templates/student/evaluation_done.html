@@ -6,9 +6,9 @@
 {{ page_header(detail.course.name, detail.course.course_code ~ ' — گروه ' ~ detail.offering.class_code ~ ' — ' ~ detail.professor.first_name ~ ' ' ~ detail.professor.last_name ~ ' — ' ~ detail.semester.title) }}
 <section class="card">
   <h2>پاسخ شما ثبت شد</h2>
-  <p>پاسخ‌های شما به {{ question_count|persian_digits }} سؤال این ارزشیابی بی‌نام ثبت شد و تنها در کنار پاسخ دیگر دانشجویان و پس از رسیدن به حد نصاب پاسخ‌ها در نتایج کلاس دیده می‌شود.</p>
+  <p>پاسخ‌های شما به {{ question_count }} سؤال این ارزشیابی بی‌نام ثبت شد و تنها در کنار پاسخ دیگر دانشجویان و پس از رسیدن به حد نصاب پاسخ‌ها در نتایج کلاس دیده می‌شود.</p>
   <dl class="meta-grid">
-    <div><dt>سؤال‌های پاسخ‌داده‌شده</dt><dd>{{ question_count|persian_digits }}</dd></div>
+    <div><dt>سؤال‌های پاسخ‌داده‌شده</dt><dd>{{ question_count }}</dd></div>
     <div><dt>پاسخ من</dt><dd>{{ badge(detail.participated_label, detail.participated_badge) }}</dd></div>
     <div><dt>وضعیت ارزشیابی</dt><dd>{{ badge(detail.state_label, detail.state_badge) }}</dd></div>
   </dl>

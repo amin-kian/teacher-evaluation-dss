@@ -15,7 +15,7 @@
       <label for="semester_id">نیم‌سال</label>
       <select id="semester_id" name="semester_id" aria-describedby="semester_id-help semester_id-error" {% if field_errors.get('semester_id') %}aria-invalid="true"{% endif %} required>
         <option value="">انتخاب نیم‌سال</option>
-        {% for semester in semesters %}<option value="{{ semester.id }}" {% if (values.get('semester_id', '')|string) == (semester.id|string) %}selected{% endif %}>{{ semester.title }}{% if semester.is_active %} (فعال){% endif %}</option>{% endfor %}
+        {% for semester in semesters %}<option dir="auto" value="{{ semester.id }}" {% if (values.get('semester_id', '')|string) == (semester.id|string) %}selected{% endif %}>{{ semester.title }}{% if semester.is_active %} (فعال){% endif %}</option>{% endfor %}
       </select>
       <small class="help-text" id="semester_id-help">نیم‌سال فعال به‌صورت پیش‌فرض نمایش داده می‌شود.</small>
       {% if field_errors.get('semester_id') %}<small class="field-error" id="semester_id-error">{{ field_errors.semester_id }}</small>{% endif %}
@@ -23,7 +23,7 @@
     <div class="field">
       <label for="class_code">کد گروه</label>
       <input id="class_code" name="class_code" value="{{ values.get('class_code', '') }}" dir="ltr" maxlength="10" data-allow="classcode" data-hint="permanent" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="class_code-help class_code-notice class_code-error" {% if field_errors.get('class_code') %}aria-invalid="true"{% endif %} required>
-      <small class="help-text" id="class_code-help">شماره گروه (مثلاً 01)؛ فقط حروف و اعداد انگلیسی، حداکثر ۱۰ نویسه. ترکیب درس، نیم‌سال و کد گروه باید یکتا باشد.</small>
+      <small class="help-text" id="class_code-help">شماره گروه (مثلاً 01)؛ فقط حروف و اعداد انگلیسی، حداکثر 10 نویسه. ترکیب درس، نیم‌سال و کد گروه باید یکتا باشد.</small>
       <small class="input-notice" id="class_code-notice" aria-live="polite"></small>
       {% if field_errors.get('class_code') %}<small class="field-error" id="class_code-error">{{ field_errors.class_code }}</small>{% endif %}
     </div>

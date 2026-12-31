@@ -12,7 +12,6 @@
   if (!editable || !list) return;
 
   const FALLBACK_ERROR = "خطایی رخ داد؛ صفحه را دوباره بارگذاری کنید.";
-  const persianDigits = (value) => String(value).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[digit]);
 
   const cards = () => Array.from(list.querySelectorAll("[data-question-item]"));
   const cardOf = (node) => (node instanceof Element ? node.closest("[data-question-item]") : null);
@@ -46,14 +45,14 @@
     const items = cards();
     items.forEach((card, index) => {
       const number = card.querySelector("[data-question-number]");
-      if (number) number.textContent = `سؤال ${persianDigits(index + 1)}`;
+      if (number) number.textContent = `سؤال ${index + 1}`;
       const up = card.querySelector('[data-move="up"]');
       const down = card.querySelector('[data-move="down"]');
       if (up) up.disabled = index === 0;
       if (down) down.disabled = index === items.length - 1;
     });
     const total = root.querySelector("[data-question-total]");
-    if (total) total.textContent = persianDigits(items.length);
+    if (total) total.textContent = String(items.length);
   }
 
   function syncCard(card) {

@@ -114,11 +114,6 @@ def create_app(config_object=None):
         converted = jdatetime.date.fromgregorian(date=value)
         return converted.strftime("%Y/%m/%d")
 
-    @app.template_filter("persian_digits")
-    def persian_digits(value):
-        translation = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
-        return str(value).translate(translation)
-
     @app.template_filter("tehran")
     def tehran_datetime(value):
         """Render a stored (naive UTC) datetime as Tehran Jalali date and time."""

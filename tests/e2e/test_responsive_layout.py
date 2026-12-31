@@ -97,8 +97,9 @@ ROW_STATE = """
   const table = document.querySelector('.table-wrap table');
   const row = table && table.tBodies.length ? table.tBodies[0].rows[0] : null;
   if (!table || !row) return null;
-  const cell = row.querySelector('td[data-mobile="actions"]') || row.querySelector('td[data-col="actions"]');
-  const menu = cell ? cell.querySelector('details[data-row-menu]') : null;
+  const cell = row.querySelector('td[data-mobile="actions"]');
+  const bar = cell ? cell.querySelector('.row-actions') : null;
+  const link = row.querySelector('a.row-link');
   const shown = (el) => {
     const box = el.getBoundingClientRect();
     return box.width > 0 && box.height > 0;
@@ -110,14 +111,67 @@ ROW_STATE = """
     tableDisplay: getComputedStyle(table).display,
     theadDisplay: getComputedStyle(table.tHead).display,
     rowDisplay: getComputedStyle(row).display,
+    rowCursor: getComputedStyle(row).cursor,
     titleLabel: title ? getComputedStyle(title, '::before').content : null,
     textCells: row.querySelectorAll(
       'td[data-mobile="title"], td[data-mobile="subtitle"], td[data-mobile="meta"]'
     ).length,
-    visibleActions: buttons.filter((el) => !(menu && menu.contains(el)) && shown(el)).length,
-    menus: cell ? cell.querySelectorAll('details[data-row-menu]').length : 0,
-    menuToggle: menu ? shown(menu.querySelector('summary')) : false,
-    menuOpen: menu ? menu.open : false,
+    rowLink: link ? link.getAttribute('href') : null,
+    visibleActions: buttons.filter(shown).length,
+    actionsOutsideBar: buttons.filter((el) => !bar || !bar.contains(el)).length,
+    menus: row.querySelectorAll('[data-row-menu], details, [aria-haspopup]').length,
+  };
+}
+"""
+
+# Every badge on the page, with the room it needs for its label on one line.
+BADGES = """
+() => Array.from(document.querySelectorAll('.badge')).map((badge) => {
+  const range = document.createRange();
+  range.selectNodeContents(badge);
+  const text = badge.textContent.trim();
+  const box = badge.getBoundingClientRect();
+  return {
+    text,
+    lines: range.getClientRects().length,
+    textWidth: Math.ceil(range.getBoundingClientRect().width),
+    width: box.width,
+    height: box.height,
+    visible: box.width > 0 && box.height > 0,
+    scrollWidth: badge.scrollWidth,
+    clientWidth: badge.clientWidth,
+  };
+})
+"""
+
+# The family every element resolves to, and whether the webfont draws Latin and
+# Persian digits differently (the FD variant would draw the same glyphs).
+FONT_STATE = """
+() => {
+  const family = getComputedStyle(document.body).fontFamily;
+  const of = (selector) => {
+    const el = document.querySelector(selector);
+    return el ? getComputedStyle(el).fontFamily : null;
+  };
+  const draw = (text) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 90;
+    canvas.height = 44;
+    const context = canvas.getContext('2d');
+    context.font = '32px ' + family;
+    context.fillText(text, 4, 32);
+    return canvas.toDataURL();
+  };
+  return {
+    body: family,
+    badge: of('.badge'),
+    bdi: of('bdi'),
+    ltr: of('[dir="ltr"]'),
+    button: of('button'),
+    input: of('input'),
+    loaded: document.fonts.check('32px Vazirmatn'),
+    latin: draw('1234'),
+    persian: draw('\u06F1\u06F2\u06F3\u06F4'),
   };
 }
 """
@@ -303,32 +357,20 @@ def test_list_rows_become_minimal_rows_or_cards_on_a_phone(live_server, browser,
             assert state["textCells"] <= 3, (
                 f"{role} {path}: {state['textCells']} text lines in one row at 360px"
             )
-            # One visible action per row; the rest waits behind the «⋯» menu.
-            assert state["visibleActions"] <= 1, (
-                f"{role} {path}: {state['visibleActions']} visible row actions on one row"
+            # At most two visible actions, all inside the shared bar, and no
+            # disclosure hiding a third one.
+            assert state["visibleActions"] <= 2, (
+                f"{role} {path}: {state['visibleActions']} row actions on one row"
             )
-            if state["menus"]:
-                assert state["menuToggle"] is True, (
-                    f"{role} {path}: the «⋯» menu is not reachable at 360px"
-                )
-                assert state["menuOpen"] is False, f"{role} {path}: a row menu starts open"
-                page.locator("[data-row-menu] summary").first.click()
-                page.wait_for_timeout(80)
-                assert page.evaluate(ROW_STATE)["menuOpen"] is True, (
-                    f"{role} {path}: the «⋯» menu does not open"
-                )
-                page.keyboard.press("Escape")
-                page.wait_for_timeout(80)
-                assert page.evaluate(ROW_STATE)["menuOpen"] is False, (
-                    f"{role} {path}: Escape does not close the «⋯» menu"
-                )
-                page.locator("[data-row-menu] summary").first.click()
-                page.wait_for_timeout(80)
-                page.locator("h1").first.click()
-                page.wait_for_timeout(80)
-                assert page.evaluate(ROW_STATE)["menuOpen"] is False, (
-                    f"{role} {path}: a click outside does not close the «⋯» menu"
-                )
+            assert state["actionsOutsideBar"] == 0, (
+                f"{role} {path}: an action sits outside the shared .row-actions bar"
+            )
+            assert state["menus"] == 0, f"{role} {path}: a row still carries an overflow menu"
+            # A linked row is a pointer target; a plain row is not.
+            if state["rowLink"]:
+                assert state["rowCursor"] == "pointer", f"{role} {path}: linked row is not clickable"
+            else:
+                assert state["rowCursor"] != "pointer", f"{role} {path}: unlinked row looks clickable"
             page.screenshot(
                 path=str(SHOTS / f"{path.strip('/').replace('/', '-')}-360.png"),
                 full_page=True,
@@ -371,5 +413,152 @@ def test_lists_are_real_tables_again_on_a_desktop(live_server, browser, role):
                 path=str(SHOTS / f"{path.strip('/').replace('/', '-')}-1280.png"),
                 full_page=True,
             )
+    finally:
+        context.close()
+
+
+def test_clicking_a_row_opens_its_target_and_an_action_does_not(live_server, browser):
+    """A click anywhere on a linked row navigates; a click on its action button
+    opens the confirmation dialog and stays on the list."""
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = sign_in(context, live_server, "admin", "admin123")
+    try:
+        for width in (1280, 360):
+            page.set_viewport_size({"width": width, "height": 900})
+            page.goto(f"{live_server}/admin/users")
+            page.wait_for_timeout(120)
+            row = page.locator(".table-wrap tbody tr:has(a.row-link)").first
+            href = row.locator("a.row-link").first.get_attribute("href")
+            assert href, "the first user row has no link"
+            # The middle of the row: a cell that holds no button at all.
+            meta = row.locator('td[data-mobile="meta"]').bounding_box()
+            page.mouse.click(meta["x"] + meta["width"] / 2, meta["y"] + meta["height"] / 2)
+            page.wait_for_url(lambda url: url.endswith(href), timeout=10000)
+
+            page.goto(f"{live_server}/admin/users")
+            page.wait_for_timeout(120)
+            row = page.locator(".table-wrap tbody tr:has(.row-actions .row-action)").first
+            before = page.url
+            row.locator(".row-actions .row-action").first.click()
+            page.wait_for_timeout(200)
+            dialog = page.locator("[data-confirm-dialog]")
+            assert dialog.evaluate("el => el.open"), (
+                f"@{width}px: the row action did not open the confirmation dialog"
+            )
+            assert page.url == before, f"@{width}px: the row action navigated away"
+            page.locator("[data-confirm-cancel]").click()
+            page.wait_for_timeout(120)
+    finally:
+        context.close()
+
+
+def test_the_keyboard_focus_ring_surrounds_the_whole_row(live_server, browser):
+    """Tab reaches the row link, the ring is drawn around the row (not the title),
+    and Enter opens the same page a click would."""
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = sign_in(context, live_server, "admin", "admin123")
+    try:
+        for width in (1280, 360):
+            page.set_viewport_size({"width": width, "height": 900})
+            page.goto(f"{live_server}/admin/users")
+            page.wait_for_timeout(120)
+            focused = None
+            for _ in range(120):
+                page.keyboard.press("Tab")
+                focused = page.evaluate(
+                    """() => {
+                      const el = document.activeElement;
+                      if (!el || !el.classList.contains('row-link')) return null;
+                      const row = el.closest('tr');
+                      const style = getComputedStyle(row);
+                      return {
+                        outline: style.outlineStyle,
+                        width: style.outlineWidth,
+                        href: el.getAttribute('href'),
+                      };
+                    }"""
+                )
+                if focused:
+                    break
+            assert focused, f"@{width}px: Tab never reached a row link"
+            assert focused["outline"] == "solid", f"@{width}px: the row has no focus ring"
+            assert focused["width"] == "2px", f"@{width}px: the ring is {focused['width']}"
+            page.keyboard.press("Enter")
+            page.wait_for_url(lambda url: url.endswith(focused["href"]), timeout=10000)
+    finally:
+        context.close()
+
+
+BADGE_PAGES = {
+    "admin": (
+        "admin",
+        "admin123",
+        [
+            "/admin/users",
+            "/admin/approvals",
+            "/admin/departments",
+            "/admin/courses",
+            "/admin/semesters",
+            "/admin/classes",
+            "/admin/classes/1",
+            "/admin/question-sets",
+            "/admin/evaluations",
+        ],
+    ),
+    "student": ("40001", DEMO_PASSWORD, ["/student/evaluations", "/student/classes"]),
+}
+
+
+@pytest.mark.parametrize("role", ["admin", "student"])
+def test_badges_never_wrap_at_any_width(live_server, browser, role):
+    """Every status badge keeps its label on one line, at every width."""
+    username, password, pages = BADGE_PAGES[role]
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = sign_in(context, live_server, username, password)
+    report = []
+    try:
+        for path in pages:
+            page.goto(f"{live_server}{path}")
+            for width in WIDTHS:
+                page.set_viewport_size({"width": width, "height": 900})
+                page.wait_for_timeout(60)
+                badges = page.evaluate(BADGES)
+                assert badges, f"{path} @{width}px: no badges rendered"
+                for badge in badges:
+                    if not badge["visible"]:
+                        # The closed drawer holds a copy of the menu; it has no
+                        # box to measure and cannot wrap.
+                        continue
+                    where = f"{path} @{width}px «{badge['text']}»"
+                    if badge["lines"] != 1:
+                        report.append(f"{where}: {badge['lines']} lines")
+                    if badge["scrollWidth"] > badge["clientWidth"] + 1:
+                        report.append(
+                            f"{where}: clipped {badge['scrollWidth']}/{badge['clientWidth']}"
+                        )
+                    if badge["width"] < badge["textWidth"]:
+                        report.append(f"{where}: pill {badge['width']} < text {badge['textWidth']}")
+    finally:
+        context.close()
+    assert not report, "\n".join(report)
+
+
+def test_one_font_family_everywhere_and_latin_digits(live_server, browser):
+    """Every element resolves to the same family, and the webfont draws Latin and
+    Persian digits differently — an FD font would draw the same glyphs."""
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = sign_in(context, live_server, "admin", "admin123")
+    try:
+        page.goto(f"{live_server}/admin/evaluations")
+        page.evaluate("() => document.fonts.ready")
+        page.wait_for_timeout(250)
+        state = page.evaluate(FONT_STATE)
+        assert state["loaded"], "the Vazirmatn webfont did not load"
+        for key in ("badge", "bdi", "ltr", "button", "input"):
+            if state[key] is not None:
+                assert state[key] == state["body"], (key, state[key], state["body"])
+        assert state["latin"] != state["persian"], (
+            "Latin and Persian digits render identically: the font maps both to Persian glyphs"
+        )
     finally:
         context.close()

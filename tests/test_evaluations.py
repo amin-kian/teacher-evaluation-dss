@@ -266,7 +266,7 @@ def test_effective_state_derives_from_status_and_window():
     # Reopening needs a window that has not ended yet.
     ended, _, _ = add_evaluation(
         add_offering(class_code="02"),
-        add_set(title="پایان‌یافته", version="نسخه ۲"),
+        add_set(title="بسته‌شده", version="نسخه ۲"),
         state="ended",
         status="CLOSED",
     )
@@ -280,7 +280,7 @@ def test_state_labels_and_badges_describe_every_visible_state():
     assert evaluation_service.STATES == ("SCHEDULED", "OPEN", "CLOSED")
     assert evaluation_service.STATE_LABELS["SCHEDULED"] == "زمان‌بندی‌شده"
     assert evaluation_service.STATE_LABELS["OPEN"] == "باز"
-    assert evaluation_service.STATE_LABELS["CLOSED"] == "پایان‌یافته"
+    assert evaluation_service.STATE_LABELS["CLOSED"] == "بسته‌شده"
     for state in evaluation_service.STATES:
         assert evaluation_service.state_label(state)
         assert evaluation_service.state_badge(state) in (
@@ -1105,7 +1105,7 @@ def test_evaluation_list_state_filter_and_live_fragment(client, admin):
         add_offering(class_code="03"), add_set(title="باز", version="نسخه ۳")
     )
     ended, _, _ = add_live_evaluation(
-        add_offering(class_code="04"), add_set(title="پایان‌یافته", version="نسخه ۴")
+        add_offering(class_code="04"), add_set(title="بسته‌شده", version="نسخه ۴")
     )
     ended.opens_at = utc_now_naive() - timedelta(days=6)
     ended.closes_at = utc_now_naive() - timedelta(days=1)
@@ -1217,7 +1217,7 @@ def test_open_close_routes_flash_and_refresh_detail_state(client, admin):
 
     ended, _, _ = add_live_evaluation(
         add_offering(class_code="02"),
-        add_set(title="پایان‌یافته", version="نسخه ۶"),
+        add_set(title="بسته‌شده", version="نسخه ۶"),
         status="CLOSED",
     )
     ended.opens_at = utc_now_naive() - timedelta(days=6)

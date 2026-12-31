@@ -7,7 +7,7 @@
   <a class="nav-item{% if item.active %} is-active{% endif %}" href="{{ item.url }}" data-nav-item="{{ item.key }}"{% if item.active %} aria-current="page"{% endif %}>
     {{ icon(item.icon, 'nav-item-icon') }}
     <span class="nav-item-label">{{ item.label }}</span>
-    {% if item.badge %}<span class="badge badge-pending nav-item-badge" aria-label="در انتظار بررسی">{{ item.badge|persian_digits }}</span>{% endif %}
+    {% if item.badge %}<span class="badge badge-pending nav-item-badge" aria-label="در انتظار بررسی">{{ item.badge }}</span>{% endif %}
   </a>
 </li>
 {%- endmacro %}

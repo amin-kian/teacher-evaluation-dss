@@ -58,7 +58,7 @@ STATES = (SCHEDULED, OPEN, CLOSED)
 STATE_LABELS = {
     SCHEDULED: "زمان‌بندی‌شده",
     OPEN: "باز",
-    CLOSED: "پایان‌یافته",
+    CLOSED: "بسته‌شده",
 }
 STATE_BADGES = {
     SCHEDULED: "PENDING",

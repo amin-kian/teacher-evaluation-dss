@@ -8,11 +8,11 @@
 {{ page_header(course.name, course.course_code ~ ' — گروه ' ~ offering.class_code, url_for('academic.class_edit', class_id=offering.id, next=current_url()), 'ویرایش کلاس', action_class='button-secondary') }}
 <section class="card class-summary">
   <dl class="meta-grid">
-    <div><dt>استاد</dt><dd>{{ professor.first_name }} {{ professor.last_name }} <span class="ltr" dir="ltr">{{ professor.personnel_code }}</span>{% if professor_status != 'ACTIVE' %} {{ badge('استاد غیرفعال', 'INACTIVE') }}{% endif %}</dd></div>
-    <div><dt>نیم‌سال</dt><dd>{{ semester.title }}{% if not semester.is_active %} {{ badge('غیرفعال', 'INACTIVE') }}{% endif %}</dd></div>
+    <div><dt>استاد</dt><dd><span dir="auto">{{ professor.first_name }} {{ professor.last_name }}</span> <span class="ltr" dir="ltr">{{ professor.personnel_code }}</span>{% if professor_status != 'ACTIVE' %} {{ badge('استاد غیرفعال', 'INACTIVE') }}{% endif %}</dd></div>
+    <div><dt>نیم‌سال</dt><dd><span dir="auto">{{ semester.title }}</span>{% if not semester.is_active %} {{ badge('غیرفعال', 'INACTIVE') }}{% endif %}</dd></div>
     <div><dt>گروه</dt><dd class="ltr" dir="ltr">{{ offering.class_code }}</dd></div>
     <div><dt>وضعیت کلاس</dt><dd>{{ badge('فعال' if offering.is_active else 'غیرفعال', 'ACTIVE' if offering.is_active else 'INACTIVE') }}</dd></div>
-    <div><dt>تعداد دانشجویان فعال</dt><dd data-active-student-count>{{ active_count|persian_digits }}</dd></div>
+    <div><dt>تعداد دانشجویان فعال</dt><dd data-active-student-count>{{ active_count }}</dd></div>
   </dl>
 </section>
 {% set roster_params = dict(q=query or none, status=status_filter or none, page=page if page > 1 else none) %}

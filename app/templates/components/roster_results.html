@@ -5,29 +5,33 @@
 {% set filters = dict(class_id=offering.id, q=query or none, status=status_filter or none, page=page if page > 1 else none) %}
 {% set action_filters = dict(q=query or none, status=status_filter or none, page=page if page > 1 else none) %}
 <div data-live-fragment data-page="{{ page }}">
-  <p class="results-count" data-result-count>{{ total|persian_digits }} دانشجو در فهرست است.</p>
+  <p class="results-count" data-result-count>{{ total }} دانشجو در فهرست است.</p>
   {% if rows %}
-  <div class="table-wrap"><table data-pattern="list"><thead><tr><th>نام و نام خانوادگی</th><th>شماره دانشجویی</th><th>وضعیت ثبت‌نام</th><th>تاریخ ثبت‌نام</th><th>عملیات</th></tr></thead><tbody>
+  <div class="table-wrap"><table data-pattern="list">
+  <colgroup><col><col><col class="col-status"><col><col class="col-actions"></colgroup>
+  <thead><tr><th>نام و نام خانوادگی</th><th>شماره دانشجویی</th><th>وضعیت ثبت‌نام</th><th>تاریخ ثبت‌نام</th><th>عملیات</th></tr></thead><tbody>
   {% for enrollment, student in rows %}
   <tr>
-    <td data-mobile="title" data-label="نام و نام خانوادگی">{{ student.first_name }} {{ student.last_name }}</td>
+    <td data-mobile="title" data-label="نام و نام خانوادگی"><span dir="auto">{{ student.first_name }} {{ student.last_name }}</span></td>
     <td data-mobile="subtitle" data-label="شماره دانشجویی"><span class="ltr" dir="ltr">{{ student.student_number }}</span></td>
     <td data-mobile="status" data-label="وضعیت ثبت‌نام">{{ badge('فعال' if enrollment.status == 'ACTIVE' else 'حذف‌شده', 'ACTIVE' if enrollment.status == 'ACTIVE' else 'DROPPED') }}</td>
     <td data-mobile="meta" data-label="تاریخ ثبت‌نام"><span class="ltr" dir="ltr">{{ enrollment.enrolled_at|jalali }}</span></td>
     <td data-mobile="actions" data-label="عملیات">
-      {% call row_actions() %}
       {% if enrollment.status == 'ACTIVE' %}
-      <form method="post" action="{{ url_for('academic.enrollment_drop', class_id=offering.id, enrollment_id=enrollment.id, **action_filters) }}" data-confirm="آیا از حذف این دانشجو از کلاس مطمئن هستید؟ رکورد حذف نمی‌شود و وضعیت «حذف‌شده» می‌گیرد.">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="button button-danger button-small" type="submit">حذف از کلاس</button>
-      </form>
+      {{ row_actions([{
+        'label': 'حذف از کلاس',
+        'variant': 'danger',
+        'action': url_for('academic.enrollment_drop', class_id=offering.id, enrollment_id=enrollment.id, **action_filters),
+        'confirm': 'آیا از حذف این دانشجو از کلاس مطمئن هستید؟ رکورد حذف نمی‌شود و وضعیت «حذف‌شده» می‌گیرد.',
+      }]) }}
       {% else %}
-      <form method="post" action="{{ url_for('academic.enrollment_restore', class_id=offering.id, enrollment_id=enrollment.id, **action_filters) }}" data-confirm="آیا از بازگرداندن این دانشجو به کلاس مطمئن هستید؟">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="button button-secondary button-small" type="submit">بازگرداندن</button>
-      </form>
+      {{ row_actions([{
+        'label': 'بازگرداندن',
+        'variant': 'secondary',
+        'action': url_for('academic.enrollment_restore', class_id=offering.id, enrollment_id=enrollment.id, **action_filters),
+        'confirm': 'آیا از بازگرداندن این دانشجو به کلاس مطمئن هستید؟',
+      }]) }}
       {% endif %}
-      {% endcall %}
     </td>
   </tr>
   {% endfor %}

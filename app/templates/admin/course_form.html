@@ -26,7 +26,7 @@
     <div class="field">
       <label for="course_code">کد درس</label>
       <input id="course_code" name="course_code" value="{{ values.get('course_code', '') }}" dir="ltr" maxlength="20" data-allow="academic" data-hint="permanent" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="course_code-help course_code-notice course_code-error" {% if field_errors.get('course_code') %}aria-invalid="true"{% endif %} required>
-      <small class="help-text" id="course_code-help">فقط حروف انگلیسی، اعداد انگلیسی و خط تیره (۲ تا ۲۰ نویسه)؛ کد باید یکتا باشد.</small>
+      <small class="help-text" id="course_code-help">فقط حروف انگلیسی، اعداد انگلیسی و خط تیره (2 تا 20 نویسه)؛ کد باید یکتا باشد.</small>
       <small class="input-notice" id="course_code-notice" aria-live="polite"></small>
       {% if field_errors.get('course_code') %}<small class="field-error" id="course_code-error">{{ field_errors.course_code }}</small>{% endif %}
     </div>

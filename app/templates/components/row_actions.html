@@ -1,18 +1,34 @@
 {# Row-level actions shared by every list, roster and results table.
 
-   `row_actions` wraps the cell content so the table cell and the mobile card
-   use one markup; `row_menu` collapses the rare or destructive actions behind
-   a «⋯» disclosure (`<details>`, so it works without JavaScript). Keeping one
-   prominent action per row keeps the actions column narrow enough for tables
-   to fit their container and keeps stacked mobile cards calm. #}
+   `row_actions(actions)` renders at most two labelled buttons side by side in
+   one flex row: everything a row can do is visible and one tap away, so a row
+   never hides a destructive action behind a disclosure. Each entry of
+   `actions` is one of
 
-{% macro row_actions() -%}
-<div class="actions" data-row-actions>{{ caller() }}</div>
-{%- endmacro %}
+     {label, variant='primary'|'secondary'|'danger', href}            link
+     {label, variant=..., action=url, confirm=…, fields={…}}         form
 
-{% macro row_menu(label='عملیات بیشتر') -%}
-<details class="row-menu" data-row-menu>
-  <summary class="icon-button row-menu-toggle" aria-label="{{ label }}"><span aria-hidden="true">⋯</span></summary>
-  <div class="row-menu-list">{{ caller() }}</div>
-</details>
+   A form posts with the CSRF token and (`data-confirm`) the shared modal, so
+   it still works as a plain form post without JavaScript. The list is capped
+   at two entries: anything rarer belongs on the detail or edit page, never in
+   a row. #}
+
+{% macro row_actions(actions) -%}
+{%- if actions -%}
+<div class="row-actions" data-row-actions>
+{%- for action in actions[:2] %}
+{%- if action.href %}
+  <a class="button button-small row-action button-{{ action.variant|default('secondary') }}" href="{{ action.href }}">{{ action.label }}</a>
+{%- else %}
+  <form class="row-action-form" method="post" action="{{ action.action }}"{% if action.confirm %} data-confirm="{{ action.confirm }}"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {%- for field_name, field_value in (action.fields or {}).items() %}
+    <input type="hidden" name="{{ field_name }}" value="{{ field_value }}">
+    {%- endfor %}
+    <button class="button button-small row-action button-{{ action.variant|default('secondary') }}" type="submit">{{ action.label }}</button>
+  </form>
+{%- endif %}
+{%- endfor %}
+</div>
+{%- endif -%}
 {%- endmacro %}

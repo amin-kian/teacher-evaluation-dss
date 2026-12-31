@@ -3,27 +3,30 @@
 {% from 'components/badge.html' import badge %}
 {% from 'components/row_actions.html' import row_actions %}
 <div data-live-fragment data-page="{{ page }}">
-  <p class="results-count" data-result-count>{{ total|persian_digits }} ارزشیابی پیدا شد.</p>
+  <p class="results-count" data-result-count>{{ total }} ارزشیابی پیدا شد.</p>
   {% if rows %}
-  <div class="table-wrap"><table data-pattern="list"><thead><tr><th>درس</th><th>استاد و کلاس</th><th>بازه پاسخ‌دهی</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+  <div class="table-wrap"><table data-pattern="list">
+  <colgroup><col><col><col><col class="col-status"><col class="col-actions"></colgroup>
+  <thead><tr><th>درس</th><th>استاد و کلاس</th><th>بازه پاسخ‌دهی</th><th>وضعیت و پاسخ من</th><th>عملیات</th></tr></thead><tbody>
   {% for row in rows %}
   <tr>
-    <td data-mobile="title" data-label="درس">{{ row.course.name }}</td>
-    <td data-mobile="subtitle" data-label="استاد و کلاس">{{ row.professor.first_name }} {{ row.professor.last_name }} · گروه <span class="ltr" dir="ltr">{{ row.offering.class_code }}</span> · {{ row.semester.title }}</td>
-    <td data-mobile="meta" data-label="بازه پاسخ‌دهی"><span class="ltr" dir="ltr">{{ row.evaluation.opens_at|tehran }}</span> تا <span class="ltr" dir="ltr">{{ row.evaluation.closes_at|tehran }}</span></td>
+    <td data-mobile="title" data-label="درس">{% if row.can_answer %}<a class="row-link" dir="auto" href="{{ url_for('student.evaluation_form', evaluation_id=row.evaluation.id) }}">{{ row.course.name }}</a>{% else %}<span dir="auto">{{ row.course.name }}</span>{% endif %}</td>
+    <td data-mobile="subtitle" data-label="استاد و کلاس"><span dir="auto">{{ row.professor.first_name }} {{ row.professor.last_name }}</span> · گروه <span class="ltr" dir="ltr">{{ row.offering.class_code }}</span> · <span dir="auto">{{ row.semester.title }}</span></td>
+    <td data-mobile="meta" data-label="بازه پاسخ‌دهی">
+      <span class="meta-line"><span class="meta-key">شروع:</span> <bdi class="ltr" dir="ltr">{{ row.evaluation.opens_at|tehran }}</bdi></span>
+      <span class="meta-line"><span class="meta-key">پایان:</span> <bdi class="ltr" dir="ltr">{{ row.evaluation.closes_at|tehran }}</bdi></span>
+    </td>
     <td data-mobile="status" data-label="وضعیت و پاسخ من">{{ badge(row.state_label, row.state_badge) }} {{ badge(row.participated_label, row.participated_badge) }}</td>
     <td data-mobile="actions" data-label="عملیات">
-      {% call row_actions() %}
       {% if row.can_answer %}
-      <a class="button button-primary button-small" href="{{ url_for('student.evaluation_form', evaluation_id=row.evaluation.id) }}">شروع ارزشیابی</a>
+      {{ row_actions([{'label': 'شروع ارزشیابی', 'variant': 'primary', 'href': url_for('student.evaluation_form', evaluation_id=row.evaluation.id)}]) }}
       {% elif row.participated %}
-      <a class="button button-secondary button-small" href="{{ url_for('student.evaluation_done', evaluation_id=row.evaluation.id) }}">مشاهده وضعیت</a>
+      {{ row_actions([{'label': 'وضعیت پاسخ', 'variant': 'secondary', 'href': url_for('student.evaluation_done', evaluation_id=row.evaluation.id)}]) }}
       {% elif row.state == 'SCHEDULED' %}
-      <span class="muted">هنوز باز نشده است</span>
+      <span class="muted row-note">هنوز باز نشده است</span>
       {% else %}
-      <span class="muted">مهلت پاسخ‌دهی گذشته است</span>
+      <span class="muted row-note">مهلت پاسخ‌دهی گذشته است</span>
       {% endif %}
-      {% endcall %}
     </td>
   </tr>
   {% endfor %}

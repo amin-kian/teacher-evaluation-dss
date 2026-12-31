@@ -4,6 +4,7 @@
   --color-bg: #f6f8fa;
   --color-surface: #ffffff;
   --color-surface-soft: #f0f4f5;
+  --color-row-hover: #eef6f5;
   --color-text: #172b32;
   --color-muted: #52656b;
   --color-border: #d9e2e4;
@@ -28,6 +29,7 @@
     --color-bg: #142126;
     --color-surface: #1d2d33;
     --color-surface-soft: #26383e;
+    --color-row-hover: #233239;
     --color-text: #e7eff0;
     --color-muted: #b4c3c6;
     --color-border: #3b5056;

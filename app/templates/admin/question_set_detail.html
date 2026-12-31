@@ -16,13 +16,13 @@
 <div class="workspace" data-question-workspace data-editable="{{ 'true' if editable else 'false' }}" data-next-url="{{ next_url or '' }}">
   <section class="card">
     <dl class="meta-grid">
-      <div><dt>نسخه</dt><dd class="ltr" dir="ltr">{{ question_set.version }}</dd></div>
+      <div><dt>نسخه</dt><dd><bdi dir="auto">{{ question_set.version }}</bdi></dd></div>
       <div><dt>وضعیت</dt><dd>{{ badge(status_labels.get(question_set.status, question_set.status), status_badges.get(question_set.status, 'INACTIVE')) }}</dd></div>
-      <div><dt>تعداد سؤال‌ها</dt><dd data-question-total>{{ questions|length|persian_digits }}</dd></div>
+      <div><dt>تعداد سؤال‌ها</dt><dd data-question-total>{{ questions|length }}</dd></div>
       <div><dt>تاریخ انتشار</dt><dd>{% if question_set.published_at %}{{ question_set.published_at|tehran }}{% else %}—{% endif %}</dd></div>
       <div><dt>تاریخ ایجاد</dt><dd>{{ question_set.created_at|tehran }}</dd></div>
     </dl>
-    {% if question_set.description %}<p class="muted">{{ question_set.description }}</p>{% endif %}
+    {% if question_set.description %}<p class="muted" dir="auto">{{ question_set.description }}</p>{% endif %}
     <div class="actions">
       {% if editable %}
       <form method="post" action="{{ url_for('evaluation.question_set_delete', set_id=question_set.id) }}" data-confirm="آیا این مجموعه پیش‌نویس با همه سؤال‌هایش حذف شود؟">
@@ -49,7 +49,7 @@
       <div class="field">
         <label for="text">متن سؤال</label>
         <textarea id="text" name="text" maxlength="500" aria-describedby="text-help" required data-add-text></textarea>
-        <small class="help-text" id="text-help">هر سؤال با مقیاس ثابت چهارگزینه‌ای «ضعیف، متوسط، خوب، عالی» (۱ تا ۴) پاسخ داده می‌شود.</small>
+        <small class="help-text" id="text-help">هر سؤال با مقیاس ثابت چهارگزینه‌ای «ضعیف، متوسط، خوب، عالی» (1 تا 4) پاسخ داده می‌شود.</small>
         <small class="field-error" data-add-error hidden></small>
       </div>
       <div class="actions"><button class="button button-primary" type="submit" data-add-submit>افزودن سؤال</button></div>

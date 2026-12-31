@@ -21,7 +21,7 @@
 <div class="field">
   <label for="{{ name }}">{{ label|safe }}</label>
   <input id="{{ name }}" name="{{ name }}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="20" dir="ltr" value="{{ value }}" data-allow="digits" data-hint="{{ hint }}" autocomplete="{{ autocomplete }}" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="{{ name }}-help {{ name }}-notice{% if error %} {{ name }}-error{% endif %}" {% if error %}aria-invalid="true"{% endif %} required>
-  <small id="{{ name }}-help" class="help-text">فقط اعداد انگلیسی (۳ تا ۲۰ رقم). صفحه‌کلید را روی انگلیسی بگذارید.</small>
+  <small id="{{ name }}-help" class="help-text">فقط اعداد انگلیسی (3 تا 20 رقم). صفحه‌کلید را روی انگلیسی بگذارید.</small>
   <small class="input-notice" id="{{ name }}-notice" aria-live="polite"></small>
   {% if error %}<small id="{{ name }}-error" class="field-error">{{ error }}</small>{% endif %}
 </div>

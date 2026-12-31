@@ -12,7 +12,7 @@
     <div class="field">
       <label for="title">عنوان نیم‌سال</label>
       <input id="title" name="title" value="{{ values.get('title', '') }}" aria-describedby="title-help title-error" {% if field_errors.get('title') %}aria-invalid="true"{% endif %} required>
-      <small class="help-text" id="title-help">عنوان باید یکتا باشد؛ برای مثال «نیم‌سال اول ۱۴۰۵-۱۴۰۶».</small>
+      <small class="help-text" id="title-help">عنوان باید یکتا باشد؛ برای مثال «نیم‌سال اول 1405-1406».</small>
       {% if field_errors.get('title') %}<small class="field-error" id="title-error">{{ field_errors.title }}</small>{% endif %}
     </div>
     {{ jalali_date_select('start_date', 'تاریخ شروع (جلالی)', values, years, month_names, days, field_errors.get('start_date', '')) }}

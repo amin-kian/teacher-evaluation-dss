@@ -91,7 +91,7 @@ def _clean_description(description):
     value = normalize_label(description or "")
     if len(value) > 500:
         raise ServiceError(
-            "توضیحات حداکثر می‌تواند ۵۰۰ نویسه باشد.", field="description"
+            "توضیحات حداکثر می‌تواند 500 نویسه باشد.", field="description"
         )
     return value
 
