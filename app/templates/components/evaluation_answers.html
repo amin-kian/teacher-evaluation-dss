@@ -8,12 +8,12 @@
     <div><dt>تعداد پاسخ‌ها</dt><dd>{{ results.submissions|persian_digits }}</dd></div>
     <div><dt>دانشجویان شرکت‌کننده</dt><dd>{{ results.participants|persian_digits }}</dd></div>
   </dl>
-  <div class="table-wrap"><table><thead><tr><th>سؤال</th><th>میانگین</th><th>تعداد پاسخ</th></tr></thead><tbody>
+  <div class="table-wrap"><table data-pattern="list"><thead><tr><th>سؤال</th><th>میانگین</th><th>تعداد پاسخ</th></tr></thead><tbody>
   {% for question in results.questions %}
   <tr>
-    <td data-label="سؤال" data-card="title">{{ question.text }}</td>
-    <td data-label="میانگین" data-question-average>{{ question.average|persian_digits if question.average is not none else '—' }}</td>
-    <td data-label="تعداد پاسخ">{{ question.count|persian_digits }}</td>
+    <td data-mobile="title" data-label="سؤال">{{ question.text }}</td>
+    <td data-mobile="subtitle" data-label="میانگین" data-question-average>{{ question.average|persian_digits if question.average is not none else '—' }}</td>
+    <td data-mobile="meta" data-label="تعداد پاسخ">{{ question.count|persian_digits }}</td>
   </tr>
   {% endfor %}
   </tbody></table></div>

@@ -6,15 +6,14 @@
 <div data-live-fragment data-page="{{ page }}">
   <p class="results-count" data-result-count>{{ total|persian_digits }} مجموعه سؤالات پیدا شد.</p>
   {% if rows %}
-  <div class="table-wrap"><table><thead><tr><th>عنوان</th><th>نسخه</th><th>تعداد سؤال‌های فعال</th><th>تعداد ارزشیابی‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+  <div class="table-wrap"><table data-pattern="list"><thead><tr><th>عنوان</th><th>توضیح</th><th>نسخه، سؤال و ارزشیابی</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
   {% for question_set, question_count, evaluation_count in rows %}
   <tr>
-    <td data-label="عنوان" data-card="title">{{ question_set.title }}{% if question_set.description %}<br><small class="muted">{{ question_set.description }}</small>{% endif %}</td>
-    <td data-label="نسخه" class="ltr" dir="ltr">{{ question_set.version }}</td>
-    <td data-label="تعداد سؤال‌های فعال">{{ question_count|persian_digits }}</td>
-    <td data-label="تعداد ارزشیابی‌ها">{{ evaluation_count|persian_digits }}</td>
-    <td data-label="وضعیت" data-card="status">{{ badge(status_labels.get(question_set.status, question_set.status), status_badges.get(question_set.status, 'INACTIVE')) }}</td>
-    <td data-label="عملیات" data-card="actions">
+    <td data-mobile="title" data-label="عنوان">{{ question_set.title }}</td>
+    <td data-mobile="subtitle" data-label="توضیح">{{ question_set.description or '' }}</td>
+    <td data-mobile="meta" data-label="نسخه، سؤال و ارزشیابی"><span class="ltr" dir="ltr">{{ question_set.version }}</span> · {{ question_count|persian_digits }} سؤال · {{ evaluation_count|persian_digits }} ارزشیابی</td>
+    <td data-mobile="status" data-label="وضعیت">{{ badge(status_labels.get(question_set.status, question_set.status), status_badges.get(question_set.status, 'INACTIVE')) }}</td>
+    <td data-mobile="actions" data-label="عملیات">
       {% call row_actions() %}
       <a class="button button-primary button-small" href="{{ url_for('evaluation.question_set_detail', set_id=question_set.id, next=current_url()) }}">سؤال‌ها</a>
       {% if question_set.status == 'DRAFT' %}

@@ -6,14 +6,14 @@
 <div data-live-fragment data-page="{{ page }}">
   <p class="results-count" data-result-count>{{ total|persian_digits }} گروه پیدا شد.</p>
   {% if rows %}
-  <div class="table-wrap"><table><thead><tr><th>نام گروه</th><th>کد</th><th>تعداد درس‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+  <div class="table-wrap"><table data-pattern="list"><thead><tr><th>نام گروه</th><th>کد</th><th>تعداد درس‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
   {% for department, course_count in rows %}
   <tr>
-    <td data-label="نام گروه" data-card="title">{{ department.name }}</td>
-    <td data-label="کد" class="ltr" dir="ltr">{{ department.code }}</td>
-    <td data-label="تعداد درس‌ها">{{ course_count|persian_digits }}</td>
-    <td data-label="وضعیت" data-card="status">{{ badge('فعال' if department.is_active else 'غیرفعال', 'ACTIVE' if department.is_active else 'INACTIVE') }}</td>
-    <td data-label="عملیات" data-card="actions">
+    <td data-mobile="title" data-label="نام گروه">{{ department.name }}</td>
+    <td data-mobile="subtitle" data-label="کد"><span class="ltr" dir="ltr">{{ department.code }}</span></td>
+    <td data-mobile="meta" data-label="تعداد درس‌ها">{{ course_count|persian_digits }}</td>
+    <td data-mobile="status" data-label="وضعیت">{{ badge('فعال' if department.is_active else 'غیرفعال', 'ACTIVE' if department.is_active else 'INACTIVE') }}</td>
+    <td data-mobile="actions" data-label="عملیات">
       {% call row_actions() %}
       <a class="button button-primary button-small" href="{{ url_for('academic.department_edit', department_id=department.id, next=current_url()) }}">ویرایش</a>
       {% call row_menu() %}

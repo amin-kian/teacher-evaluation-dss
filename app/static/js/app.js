@@ -235,4 +235,30 @@ document.addEventListener("DOMContentLoaded", () => {
     pendingForm.requestSubmit();
   });
 
+  // Row «⋯» menus: <details> opens on its own, but a floating menu also has to
+  // close like one — on Escape, on a click elsewhere, and one at a time. The
+  // listeners hang off the document so a live-refreshed list keeps working.
+  const openRowMenus = () => Array.from(document.querySelectorAll("[data-row-menu][open]"));
+  const closeRowMenus = (except) => {
+    openRowMenus().forEach((menu) => {
+      if (menu !== except) menu.open = false;
+    });
+  };
+  // `toggle` does not bubble, so it is caught on the way down instead.
+  document.addEventListener("toggle", (event) => {
+    const menu = event.target;
+    if (menu instanceof HTMLDetailsElement && menu.matches("[data-row-menu]") && menu.open) closeRowMenus(menu);
+  }, true);
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    closeRowMenus(target?.closest("[data-row-menu]") || null);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const open = openRowMenus();
+    if (!open.length) return;
+    closeRowMenus(null);
+    open[0].querySelector("summary")?.focus();
+  });
+
 });

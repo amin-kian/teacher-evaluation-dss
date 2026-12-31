@@ -40,6 +40,7 @@ LIST_PAGES = (
     "/admin/courses",
     "/admin/semesters",
     "/admin/classes",
+    "/admin/classes/1",
     "/admin/question-sets",
     "/admin/evaluations",
     "/student/evaluations",
@@ -55,43 +56,68 @@ MEASURE = """
     const cls = typeof el.className === 'string' ? el.className.trim().split(/\\s+/).slice(0, 3).join('.') : '';
     return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (cls ? '.' + cls : '');
   };
-  const offenders = [];
-  for (const el of document.querySelectorAll('body *')) {
+  const skipped = (el, style) => {
+    if (style.display === 'inline') return true;      // an inline box cannot scroll
+    if (style.position === 'fixed') return true;      // drawer, dialog, toasts
+    if (el.closest('details:not([open])')) return true;  // UA hides closed menu rows
+    if (el.classList.contains('skip-link') || el.classList.contains('visually-hidden')) return true;
+    if (el.closest('.visually-hidden')) return true;
+    return false;
+  };
+  const overflowing = [];
+  const scrollers = [];
+  const outside = [];
+  for (const el of document.querySelectorAll('body, body *')) {
+    if (!(el instanceof HTMLElement)) continue;
     const style = getComputedStyle(el);
-    // Fixed boxes (drawer, dialog) and the hidden skip link sit outside the flow.
-    if (style.position === 'fixed') continue;
-    if (el.closest('details:not([open])')) continue;  // UA hides closed menu rows
-    if (el.classList.contains('skip-link') || el.classList.contains('visually-hidden')) continue;
-    if (el.closest('.table-wrap')) continue;  // tables are measured on their own
+    if (skipped(el, style)) continue;
+    if (el.scrollWidth - el.clientWidth > 1) {
+      const entry = `${describe(el)} ${el.scrollWidth}/${el.clientWidth}`;
+      overflowing.push(entry);
+      if (['auto', 'scroll', 'hidden'].includes(style.overflowX)) scrollers.push(entry);
+    }
     const rect = el.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) continue;
     if (rect.right <= vw + 1 && rect.left >= -1) continue;
-    offenders.push(`${describe(el)} ${Math.round(rect.left)}..${Math.round(rect.right)}`);
+    outside.push(`${describe(el)} ${Math.round(rect.left)}..${Math.round(rect.right)}`);
   }
-  const scrollingTables = Array.from(document.querySelectorAll('.table-wrap'))
-    .filter((wrap) => wrap.scrollWidth > wrap.clientWidth + 1)
-    .map((wrap) => `${wrap.scrollWidth}/${wrap.clientWidth}`);
-  return {vw, scrollWidth: doc.scrollWidth, offenders: offenders.slice(0, 8), scrollingTables};
+  return {
+    vw,
+    scrollWidth: doc.scrollWidth,
+    overflowing: overflowing.slice(0, 20),
+    overflowingCount: overflowing.length,
+    scrollers: scrollers.slice(0, 20),
+    outside: outside.slice(0, 20),
+  };
 }
 """
 
-CARD_STATE = """
+ROW_STATE = """
 () => {
-  const wrap = document.querySelector('.table-wrap');
-  const row = wrap?.querySelector('tbody tr');
-  if (!row) return null;
-  const title = row.querySelector('td[data-card="title"]');
-  const actions = row.querySelector('td[data-card="actions"]');
+  const table = document.querySelector('.table-wrap table');
+  const row = table && table.tBodies.length ? table.tBodies[0].rows[0] : null;
+  if (!table || !row) return null;
+  const cell = row.querySelector('td[data-mobile="actions"]') || row.querySelector('td[data-col="actions"]');
+  const menu = cell ? cell.querySelector('details[data-row-menu]') : null;
+  const shown = (el) => {
+    const box = el.getBoundingClientRect();
+    return box.width > 0 && box.height > 0;
+  };
+  const title = row.querySelector('td[data-mobile="title"]');
+  const buttons = cell ? Array.from(cell.querySelectorAll('.button, button, a')) : [];
   return {
+    pattern: table.dataset.pattern || '',
+    tableDisplay: getComputedStyle(table).display,
+    theadDisplay: getComputedStyle(table.tHead).display,
     rowDisplay: getComputedStyle(row).display,
-    tableDisplay: getComputedStyle(wrap.querySelector('table')).display,
     titleLabel: title ? getComputedStyle(title, '::before').content : null,
-    visibleActions: actions
-      ? Array.from(actions.querySelectorAll('.actions > .button, .actions > form > .button'))
-          .filter((button) => button.offsetParent !== null).length
-      : 0,
-    menus: actions ? actions.querySelectorAll('.row-menu').length : 0,
-    menuOpen: actions ? Array.from(actions.querySelectorAll('.row-menu')).some((menu) => menu.open) : false,
+    textCells: row.querySelectorAll(
+      'td[data-mobile="title"], td[data-mobile="subtitle"], td[data-mobile="meta"]'
+    ).length,
+    visibleActions: buttons.filter((el) => !(menu && menu.contains(el)) && shown(el)).length,
+    menus: cell ? cell.querySelectorAll('details[data-row-menu]').length : 0,
+    menuToggle: menu ? shown(menu.querySelector('summary')) : false,
+    menuOpen: menu ? menu.open : false,
   };
 }
 """
@@ -209,9 +235,15 @@ def sign_in(context, base_url, username, password):
 
 @pytest.mark.parametrize("role", ["admin", "professor", "student"])
 def test_no_page_scrolls_sideways_at_any_width(live_server, browser, role):
+    """Every page, every seeded role, every width: no box may be wider than its slot.
+
+    The whole sweep runs before it fails, so one run lists every offender
+    (``tag#id.class scrollWidth/clientWidth``) instead of only the first one.
+    """
     username, password, pages = role_pages()[role]
     context = browser.new_context(viewport={"width": 1440, "height": 900})
     page = sign_in(context, live_server, username, password)
+    report = []
     try:
         for path in pages:
             response = page.goto(f"{live_server}{path}")
@@ -221,24 +253,24 @@ def test_no_page_scrolls_sideways_at_any_width(live_server, browser, role):
                 page.wait_for_timeout(60)
                 result = page.evaluate(MEASURE)
                 where = f"{role} {path} @{width}px"
-                assert result["scrollWidth"] <= result["vw"], (
-                    f"{where}: page scrolls sideways "
-                    f"({result['scrollWidth']} > {result['vw']}); "
-                    f"offenders: {result['offenders']}"
-                )
-                assert not result["offenders"], (
-                    f"{where}: content outside the viewport: {result['offenders']}"
-                )
-                assert not result["scrollingTables"], (
-                    f"{where}: a table needs its own horizontal scroll: "
-                    f"{result['scrollingTables']}"
-                )
+                if result["scrollWidth"] > result["vw"]:
+                    report.append(
+                        f"{where}: page scrolls sideways {result['scrollWidth']} > {result['vw']}"
+                    )
+                if result["overflowing"]:
+                    report.append(f"{where}: wider than its box: {result['overflowing']}")
+                if result["scrollers"]:
+                    report.append(f"{where}: scrolls or clips sideways: {result['scrollers']}")
+                if result["outside"]:
+                    report.append(f"{where}: outside the viewport: {result['outside']}")
     finally:
         context.close()
+    assert not report, "\n".join(report)
 
 
 @pytest.mark.parametrize("role", ["admin", "professor", "student"])
-def test_list_rows_become_sparse_cards_on_a_phone(live_server, browser, role):
+def test_list_rows_become_minimal_rows_or_cards_on_a_phone(live_server, browser, role):
+    """At 360px a list is a stack of minimal rows (list) or cards (card), never a grid of labels."""
     username, password, pages = role_pages()[role]
     context = browser.new_context(viewport={"width": 360, "height": 780}, device_scale_factor=2)
     page = sign_in(context, live_server, username, password)
@@ -251,22 +283,51 @@ def test_list_rows_become_sparse_cards_on_a_phone(live_server, browser, role):
             page.set_viewport_size({"width": 360, "height": 780})
             page.goto(f"{live_server}{path}")
             page.wait_for_timeout(120)
-            state = page.evaluate(CARD_STATE)
+            state = page.evaluate(ROW_STATE)
             assert state, f"{role} {path}: no list rows rendered"
-            assert state["rowDisplay"] == "flex", f"{role} {path}: rows are not cards at 360px"
-            assert state["tableDisplay"] == "block", f"{role} {path}: the table is still a table at 360px"
-            # The card title carries no duplicated column label.
-            assert state["titleLabel"] == "none", f"{role} {path}: the title card cell still prints a label"
-            # One visible action per card; rare actions wait behind the «⋯» menu.
+            assert state["pattern"] in {"list", "card"}, (
+                f"{role} {path}: the table declares no mobile pattern ({state['pattern']!r})"
+            )
+            assert state["rowDisplay"] == "grid", f"{role} {path}: rows are not stacked at 360px"
+            assert state["tableDisplay"] == "block", (
+                f"{role} {path}: the table is still a table at 360px"
+            )
+            assert state["theadDisplay"] == "none", (
+                f"{role} {path}: the column header row is still shown at 360px"
+            )
+            # The title carries no duplicated column label.
+            assert state["titleLabel"] == "none", (
+                f"{role} {path}: the title cell still prints a label"
+            )
+            # A row reads as title + subtitle + meta at most, never a label/value grid.
+            assert state["textCells"] <= 3, (
+                f"{role} {path}: {state['textCells']} text lines in one row at 360px"
+            )
+            # One visible action per row; the rest waits behind the «⋯» menu.
             assert state["visibleActions"] <= 1, (
-                f"{role} {path}: {state['visibleActions']} visible row actions on one card"
+                f"{role} {path}: {state['visibleActions']} visible row actions on one row"
             )
             if state["menus"]:
+                assert state["menuToggle"] is True, (
+                    f"{role} {path}: the «⋯» menu is not reachable at 360px"
+                )
                 assert state["menuOpen"] is False, f"{role} {path}: a row menu starts open"
                 page.locator("[data-row-menu] summary").first.click()
                 page.wait_for_timeout(80)
-                assert page.evaluate(CARD_STATE)["menuOpen"] is True, (
+                assert page.evaluate(ROW_STATE)["menuOpen"] is True, (
                     f"{role} {path}: the «⋯» menu does not open"
+                )
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(80)
+                assert page.evaluate(ROW_STATE)["menuOpen"] is False, (
+                    f"{role} {path}: Escape does not close the «⋯» menu"
+                )
+                page.locator("[data-row-menu] summary").first.click()
+                page.wait_for_timeout(80)
+                page.locator("h1").first.click()
+                page.wait_for_timeout(80)
+                assert page.evaluate(ROW_STATE)["menuOpen"] is False, (
+                    f"{role} {path}: a click outside does not close the «⋯» menu"
                 )
             page.screenshot(
                 path=str(SHOTS / f"{path.strip('/').replace('/', '-')}-360.png"),
@@ -278,24 +339,37 @@ def test_list_rows_become_sparse_cards_on_a_phone(live_server, browser, role):
     assert checked, f"{role}: no list pages were checked"
 
 
-@pytest.mark.parametrize(
-    "role, paths",
-    [
-        ("admin", ("/admin/classes", "/admin/evaluations")),
-        ("student", ("/student/evaluations",)),
-    ],
-)
-def test_lists_are_real_tables_again_on_a_desktop(live_server, browser, role, paths):
-    username, password, _ = role_pages()[role]
+@pytest.mark.parametrize("role", ["admin", "professor", "student"])
+def test_lists_are_real_tables_again_on_a_desktop(live_server, browser, role):
+    """From 1280px up every list is a real table with at most five visible columns."""
+    username, password, pages = role_pages()[role]
     context = browser.new_context(viewport={"width": 1280, "height": 900})
     page = sign_in(context, live_server, username, password)
+    SHOTS.mkdir(parents=True, exist_ok=True)
     try:
-        for path in paths:
+        for path in pages:
+            if path not in LIST_PAGES:
+                continue
             page.set_viewport_size({"width": 1280, "height": 900})
             page.goto(f"{live_server}{path}")
-            state = page.evaluate(CARD_STATE)
-            assert state["rowDisplay"] == "table-row", f"{role} {path}: rows are not table rows at 1280px"
+            page.wait_for_timeout(120)
+            state = page.evaluate(ROW_STATE)
+            assert state, f"{role} {path}: no list rows rendered"
+            assert state["rowDisplay"] == "table-row", (
+                f"{role} {path}: rows are not table rows at 1280px"
+            )
             assert state["tableDisplay"] == "table", f"{role} {path}: table layout lost at 1280px"
-            assert state["titleLabel"] == "none", f"{role} {path}: column headers are used instead of labels"
+            assert state["titleLabel"] == "none", (
+                f"{role} {path}: column headers are used instead of labels"
+            )
+            columns = page.evaluate(
+                "() => Array.from(document.querySelectorAll('.table-wrap thead th'))"
+                ".filter((th) => th.getBoundingClientRect().width > 0).length"
+            )
+            assert 0 < columns <= 5, f"{role} {path}: {columns} visible columns at 1280px"
+            page.screenshot(
+                path=str(SHOTS / f"{path.strip('/').replace('/', '-')}-1280.png"),
+                full_page=True,
+            )
     finally:
         context.close()

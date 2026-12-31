@@ -6,14 +6,14 @@
 <div data-live-fragment data-page="{{ page }}">
   <p class="results-count" data-result-count>{{ total|persian_digits }} نیم‌سال پیدا شد.</p>
   {% if rows %}
-  <div class="table-wrap"><table><thead><tr><th>عنوان</th><th>تاریخ شروع</th><th>تاریخ پایان</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+  <div class="table-wrap"><table data-pattern="list"><thead><tr><th>عنوان</th><th>تاریخ شروع</th><th>تاریخ پایان</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
   {% for semester in rows %}
   <tr {% if semester.is_active %}class="is-active-row"{% endif %}>
-    <td data-label="عنوان" data-card="title">{{ semester.title }}</td>
-    <td data-label="تاریخ شروع" class="ltr" dir="ltr">{{ semester.start_date|jalali }}</td>
-    <td data-label="تاریخ پایان" class="ltr" dir="ltr">{{ semester.end_date|jalali }}</td>
-    <td data-label="وضعیت" data-card="status">{{ badge('فعال' if semester.is_active else 'غیرفعال', 'ACTIVE' if semester.is_active else 'INACTIVE') }}</td>
-    <td data-label="عملیات" data-card="actions">
+    <td data-mobile="title" data-label="عنوان">{{ semester.title }}</td>
+    <td data-mobile="subtitle" data-label="تاریخ شروع"><span class="ltr" dir="ltr">{{ semester.start_date|jalali }}</span></td>
+    <td data-mobile="meta" data-label="تاریخ پایان"><span class="ltr" dir="ltr">{{ semester.end_date|jalali }}</span></td>
+    <td data-mobile="status" data-label="وضعیت">{{ badge('فعال' if semester.is_active else 'غیرفعال', 'ACTIVE' if semester.is_active else 'INACTIVE') }}</td>
+    <td data-mobile="actions" data-label="عملیات">
       {% call row_actions() %}
       <a class="button button-primary button-small" href="{{ url_for('academic.semester_edit', semester_id=semester.id, next=current_url()) }}">ویرایش</a>
       {% call row_menu() %}

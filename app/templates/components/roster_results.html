@@ -7,15 +7,14 @@
 <div data-live-fragment data-page="{{ page }}">
   <p class="results-count" data-result-count>{{ total|persian_digits }} دانشجو در فهرست است.</p>
   {% if rows %}
-  <div class="table-wrap"><table><thead><tr><th>ردیف</th><th>نام و نام خانوادگی</th><th>شماره دانشجویی</th><th>وضعیت ثبت‌نام</th><th>تاریخ ثبت‌نام</th><th>عملیات</th></tr></thead><tbody>
+  <div class="table-wrap"><table data-pattern="list"><thead><tr><th>نام و نام خانوادگی</th><th>شماره دانشجویی</th><th>وضعیت ثبت‌نام</th><th>تاریخ ثبت‌نام</th><th>عملیات</th></tr></thead><tbody>
   {% for enrollment, student in rows %}
   <tr>
-    <td data-label="ردیف" data-card="aux">{{ ((page - 1) * 15 + loop.index)|persian_digits }}</td>
-    <td data-label="نام و نام خانوادگی" data-card="title">{{ student.first_name }} {{ student.last_name }}</td>
-    <td data-label="شماره دانشجویی" class="ltr" dir="ltr">{{ student.student_number }}</td>
-    <td data-label="وضعیت ثبت‌نام" data-card="status">{{ badge('فعال' if enrollment.status == 'ACTIVE' else 'حذف‌شده', 'ACTIVE' if enrollment.status == 'ACTIVE' else 'DROPPED') }}</td>
-    <td data-label="تاریخ ثبت‌نام" class="ltr" dir="ltr">{{ enrollment.enrolled_at|jalali }}</td>
-    <td data-label="عملیات" data-card="actions">
+    <td data-mobile="title" data-label="نام و نام خانوادگی">{{ student.first_name }} {{ student.last_name }}</td>
+    <td data-mobile="subtitle" data-label="شماره دانشجویی"><span class="ltr" dir="ltr">{{ student.student_number }}</span></td>
+    <td data-mobile="status" data-label="وضعیت ثبت‌نام">{{ badge('فعال' if enrollment.status == 'ACTIVE' else 'حذف‌شده', 'ACTIVE' if enrollment.status == 'ACTIVE' else 'DROPPED') }}</td>
+    <td data-mobile="meta" data-label="تاریخ ثبت‌نام"><span class="ltr" dir="ltr">{{ enrollment.enrolled_at|jalali }}</span></td>
+    <td data-mobile="actions" data-label="عملیات">
       {% call row_actions() %}
       {% if enrollment.status == 'ACTIVE' %}
       <form method="post" action="{{ url_for('academic.enrollment_drop', class_id=offering.id, enrollment_id=enrollment.id, **action_filters) }}" data-confirm="آیا از حذف این دانشجو از کلاس مطمئن هستید؟ رکورد حذف نمی‌شود و وضعیت «حذف‌شده» می‌گیرد.">

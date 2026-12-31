@@ -5,17 +5,14 @@
 <div data-live-fragment data-page="{{ page }}">
   <p class="results-count" data-result-count>{{ total|persian_digits }} ارزشیابی پیدا شد.</p>
   {% if rows %}
-  <div class="table-wrap"><table><thead><tr><th>درس</th><th>گروه</th><th>استاد</th><th>نیم‌سال</th><th>بازه پاسخ‌دهی</th><th>وضعیت</th><th>پاسخ من</th><th>عملیات</th></tr></thead><tbody>
+  <div class="table-wrap"><table data-pattern="list"><thead><tr><th>درس</th><th>استاد و کلاس</th><th>بازه پاسخ‌دهی</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
   {% for row in rows %}
   <tr>
-    <td data-label="درس" data-card="title">{{ row.course.name }}</td>
-    <td data-label="گروه" class="ltr" dir="ltr">{{ row.offering.class_code }}</td>
-    <td data-label="استاد">{{ row.professor.first_name }} {{ row.professor.last_name }}</td>
-    <td data-label="نیم‌سال">{{ row.semester.title }}</td>
-    <td data-label="بازه پاسخ‌دهی"><span class="ltr" dir="ltr">{{ row.evaluation.opens_at|tehran }}</span> تا <span class="ltr" dir="ltr">{{ row.evaluation.closes_at|tehran }}</span></td>
-    <td data-label="وضعیت" data-card="status">{{ badge(row.state_label, row.state_badge) }}</td>
-    <td data-label="پاسخ من">{{ badge(row.participated_label, row.participated_badge) }}</td>
-    <td data-label="عملیات" data-card="actions">
+    <td data-mobile="title" data-label="درس">{{ row.course.name }}</td>
+    <td data-mobile="subtitle" data-label="استاد و کلاس">{{ row.professor.first_name }} {{ row.professor.last_name }} · گروه <span class="ltr" dir="ltr">{{ row.offering.class_code }}</span> · {{ row.semester.title }}</td>
+    <td data-mobile="meta" data-label="بازه پاسخ‌دهی"><span class="ltr" dir="ltr">{{ row.evaluation.opens_at|tehran }}</span> تا <span class="ltr" dir="ltr">{{ row.evaluation.closes_at|tehran }}</span></td>
+    <td data-mobile="status" data-label="وضعیت و پاسخ من">{{ badge(row.state_label, row.state_badge) }} {{ badge(row.participated_label, row.participated_badge) }}</td>
+    <td data-mobile="actions" data-label="عملیات">
       {% call row_actions() %}
       {% if row.can_answer %}
       <a class="button button-primary button-small" href="{{ url_for('student.evaluation_form', evaluation_id=row.evaluation.id) }}">شروع ارزشیابی</a>

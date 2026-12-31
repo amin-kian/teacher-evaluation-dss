@@ -391,6 +391,17 @@ def test_drawer_script_replaces_the_old_navbar_toggle():
         assert token in script, token
 
 
+def test_row_menu_script_closes_the_disclosure_like_a_menu():
+    """The «⋯» panel is a <details>, so it opens without JavaScript at all; but
+    a floating panel also has to close like a menu — Escape, a click elsewhere,
+    and one at a time — or two of them overlap above the rows."""
+    script = (ROOT / "app" / "static" / "js" / "app.js").read_text("utf-8")
+    assert "[data-row-menu]" in script
+    assert "menu.open = false" in script
+    assert 'document.addEventListener("toggle"' in script
+    assert 'event.key !== "Escape"' in script
+
+
 # ---------------------------------------------------------------------------
 # Dashboard hubs
 # ---------------------------------------------------------------------------
@@ -541,10 +552,10 @@ def test_every_row_names_its_card_title_and_actions(relative_path):
     """The stacked card needs to know which cell is the title and which is the
     action footer; both are declared in the markup, never guessed in CSS."""
     text = (TEMPLATES / relative_path).read_text("utf-8")
-    assert 'data-card="title"' in text, relative_path
+    assert 'data-mobile="title"' in text, relative_path
     action_cells = re.findall(r"<td\b[^>]*data-label=\"عملیات\"[^>]*>", text)
     for cell in action_cells:
-        assert 'data-card="actions"' in cell, (relative_path, cell)
+        assert 'data-mobile="actions"' in cell, (relative_path, cell)
     if "row_menu" in text:
         assert "components/row_actions.html" in text, relative_path
 
@@ -568,7 +579,7 @@ def test_rendered_lists_never_emit_unlabelled_cells(app, admin):
         html = client.get(path).get_data(as_text=True)
         assert "data-label=" in html, path
         assert not re.findall(r"<td(?![^>]*data-label)[^>]*>", html), path
-        assert 'data-card="title"' in html, path
+        assert 'data-mobile="title"' in html, path
 
     for code, path in (("40001", "/student/classes"), ("9001", "/professor/classes")):
         member = app.test_client()
@@ -576,12 +587,15 @@ def test_rendered_lists_never_emit_unlabelled_cells(app, admin):
         html = member.get(path).get_data(as_text=True)
         assert "data-label=" in html, path
         assert not re.findall(r"<td(?![^>]*data-label)[^>]*>", html), path
-        assert 'data-card="title"' in html, path
+        assert 'data-mobile="title"' in html, path
 
 
 def test_css_stacks_tables_and_replaces_the_removed_navbar():
     css = (ROOT / "app" / "static" / "css" / "app.css").read_text("utf-8")
-    assert "@media (max-width: 639px)" in css
+    # The list is measured by its own column, not by the window: the admin
+    # shell keeps a 260px sidebar from 1024px up, so a list there is as narrow
+    # as it is on a tablet.
+    assert "@container list (max-width: 639px)" in css
     assert "attr(data-label)" in css
     assert "max-width: 639px" in css.split("attr(data-label)")[0]
     assert ".navbar" not in css
@@ -605,14 +619,15 @@ def test_css_fixes_overflow_at_the_source_instead_of_clipping_it():
 
 def test_css_ships_the_calm_card_layout_and_the_row_menu():
     css = (ROOT / "app" / "static" / "css" / "app.css").read_text("utf-8")
-    # Rows become cards below the tablet breakpoint, phones included.
-    card_block = css.split("@media (max-width: 767px)")[1]
+    # A narrow list stacks into rows: one grid row per record, no header row.
+    card_block = css.split("@container list (max-width: 639px)")[1]
     assert "attr(data-label)" in card_block
+    assert "display: grid" in card_block
+    assert ".table-wrap thead { display: none; }" in card_block
     for token in (
-        'data-card="title"',
-        'data-card="status"',
-        'data-card="actions"',
-        "tr::before",
+        'data-mobile="title"',
+        'data-mobile="status"',
+        'data-mobile="actions"',
         ".row-menu",
         ".row-menu-list",
     ):

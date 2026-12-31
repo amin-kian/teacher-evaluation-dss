@@ -24,14 +24,17 @@ button, a, input, select, summary { -webkit-tap-highlight-color: transparent; }
 .sidebar-footer, .drawer-footer { display: grid; gap: .6rem; padding-top: .8rem; border-top: 1px solid var(--color-border); }
 .sidebar-logout { width: 100%; }
 .app-bar { position: sticky; top: 0; z-index: 15; display: flex; align-items: center; gap: .7rem; padding: .55rem 1rem; background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
-.app-bar-title { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Titles wrap instead of ending in an ellipsis: a clipped title hides the one
+   thing the bar exists to say, and `nowrap` + ellipsis is a box that is wider
+   than the room it was given. */
+.app-bar-title { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .app-content { width: min(1160px, 100%); padding: 1.25rem clamp(.75rem, 3vw, 2rem) 3rem; margin-inline: auto; }
 .topnav { display: flex; align-items: center; gap: var(--space-3); min-height: 64px; padding: .55rem max(1rem, calc((100% - 1160px)/2)); background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
 .topnav-brand { margin-inline-end: auto; }
 .topnav-menu { display: none; }
 .topnav-nav { display: block; }
 .topnav-user { display: flex; align-items: center; gap: .55rem; min-width: 0; }
-.topnav-user-name { max-width: 18ch; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topnav-user-name { min-width: 0; max-width: 18ch; font-weight: 650; overflow-wrap: anywhere; }
 .topnav-role { color: var(--color-muted); font-size: .8rem; }
 .nav-inline { display: flex; align-items: center; gap: .25rem; margin: 0; padding: 0; list-style: none; }
 .nav-inline .nav-item { padding-inline: .75rem; }
@@ -54,7 +57,7 @@ button, a, input, select, summary { -webkit-tap-highlight-color: transparent; }
 .user-card { display: flex; align-items: center; gap: .6rem; min-width: 0; }
 .user-avatar { flex: 0 0 38px; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--color-accent); color: #fff; font-weight: 700; }
 .user-card-text { display: grid; min-width: 0; }
-.user-card-name { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-card-name { font-weight: 650; overflow-wrap: anywhere; }
 .user-card-role { color: var(--color-muted); font-size: .8rem; }
 .drawer-overlay { position: fixed; inset: 0; z-index: 40; background: #101f25a8; opacity: 0; transition: opacity var(--transition); }
 .drawer-overlay.is-visible { opacity: 1; }
@@ -135,14 +138,14 @@ h2 { font-size: 1.15rem; }
 .inline-form { display: inline-flex; margin: 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-top: .45rem; }
 /* ---------- Row actions: one visible action, the rest behind «⋯» ---------- */
-/* Tables keep a narrow actions column (fewer visible buttons, no horizontal
-   scrolling) and mobile cards get a single primary action plus a menu. The
-   list opens inline inside the cell, so it is never clipped by the table. */
-.row-menu { display: inline-block; position: relative; vertical-align: middle; }
+/* A row keeps a single primary action; the rare or destructive ones live in a
+   «⋯» disclosure. Its panel floats above the row instead of taking part in the
+   layout, so it never widens a column and is never clipped by a scroll box. */
+.row-menu { position: relative; display: inline-flex; }
 .row-menu-toggle { list-style: none; color: var(--color-muted); font-size: 1.15rem; line-height: 1; }
 .row-menu-toggle::-webkit-details-marker { display: none; }
-.row-menu-toggle:hover, .row-menu[open] .row-menu-toggle { color: var(--color-text); }
-.row-menu-list { display: grid; gap: .4rem; margin-top: .4rem; padding: .45rem; background: var(--color-surface-soft); border: 1px solid var(--color-border); border-radius: 9px; }
+.row-menu-toggle:hover, .row-menu[open] .row-menu-toggle { color: var(--color-text); border-color: var(--color-accent); }
+.row-menu-list { position: absolute; z-index: 30; inset-inline-end: 0; top: calc(100% + .3rem); display: grid; gap: .4rem; min-width: 11rem; max-width: min(18rem, calc(100vw - 2rem)); max-height: 60vh; overflow-y: auto; margin: 0; padding: .45rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 9px; box-shadow: 0 10px 24px #172b3226; }
 .row-menu-list form { display: grid; margin: 0; }
 .row-menu-list .button { width: 100%; }
 .alert { margin: 0 0 1rem; padding: .8rem 1rem; border: 1px solid; border-radius: 9px; }
@@ -153,15 +156,29 @@ h2 { font-size: 1.15rem; }
 .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; gap: .8rem; margin-bottom: 1rem; }
 .search-field { grid-column: span 2; }
 .results-count { color: var(--color-muted); margin-bottom: .7rem; }
-.table-wrap { overflow-x: auto; border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-surface); }
-table { width: 100%; border-collapse: collapse; text-align: right; }
-th, td { padding: .75rem .85rem; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
-/* Cells wrap: the old `white-space: nowrap` forced every list table wider than
-   the viewport, which is what pushed pages into horizontal scrolling. Values
-   that must stay whole (codes, dates) opt out with `.ltr`. */
-th { position: sticky; top: 0; z-index: 1; background: var(--color-surface-soft); color: var(--color-muted); font-weight: 700; overflow-wrap: break-word; }
-td { overflow-wrap: break-word; }
+/* ---------- Lists: a real table, or stacked rows when the column is narrow ---------- */
+/* The list is its own container, so the layout follows the room the list
+   actually has. Nothing here scrolls sideways: cells wrap (`overflow-wrap:
+   anywhere` lets even a long code break) and there is no `overflow-x` at all. */
+.table-wrap { container: list / inline-size; }
+.table-wrap table { width: 100%; border: 1px solid var(--color-border); border-radius: var(--radius); border-collapse: separate; border-spacing: 0; background: var(--color-surface); text-align: start; }
+th, td { padding: .7rem .8rem; border-bottom: 1px solid var(--color-border); vertical-align: middle; text-align: start; }
+th { background: var(--color-surface-soft); color: var(--color-muted); font-size: .86rem; font-weight: 700; }
+td { overflow-wrap: anywhere; }
 tbody tr:last-child td { border-bottom: 0; }
+/* The corner cells round with the table, so no square background pokes out. */
+.table-wrap thead th:first-child { border-start-start-radius: calc(var(--radius) - 1px); }
+.table-wrap thead th:last-child { border-start-end-radius: calc(var(--radius) - 1px); }
+.table-wrap tbody tr:last-child td:first-child { border-end-start-radius: calc(var(--radius) - 1px); }
+.table-wrap tbody tr:last-child td:last-child { border-end-end-radius: calc(var(--radius) - 1px); }
+/* A list with an action column keeps it as narrow as its buttons: `width: 1%`
+   asks the browser for the smallest column that still fits them, so the facts
+   keep the width. The buttons keep their words whole — a label that answers a
+   narrow column by breaking mid-word («ویر/ایش») is rubble, not an ellipsis. */
+.table-wrap:has(td[data-mobile="actions"]) thead th:last-child { width: 1%; }
+.table-wrap td[data-mobile="actions"] { overflow-wrap: normal; }
+.table-wrap td[data-mobile="actions"] .actions { flex-wrap: nowrap; }
+.table-wrap td[data-mobile="actions"] .actions > * { white-space: nowrap; }
 /* Between the card breakpoint and a full desktop the table shares the viewport
    with the 260px sidebar, so cells get a little less side padding. */
 @media (max-width: 1279px) {
@@ -198,8 +215,10 @@ tbody tr:last-child td { border-bottom: 0; }
 .is-active-row td { background: #edf8f4; }
 @keyframes live-progress { to { transform: translateX(-300%); } }
 .input-notice { color: var(--color-danger); font-size: .84rem; }
-.dialog-card { width: min(440px, calc(100vw - 2rem)); padding: 1.5rem; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); color: var(--color-text); }
-.confirm-dialog { padding: 0; border: 0; border-radius: var(--radius); background: transparent; }
+.dialog-card { width: 100%; padding: 1.5rem; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); color: var(--color-text); }
+/* The width belongs on the dialog: `%` there resolves against the viewport
+   without counting the scrollbar, which `100vw` does. */
+.confirm-dialog { width: min(440px, calc(100% - 2rem)); max-width: none; padding: 0; border: 0; border-radius: var(--radius); background: transparent; }
 .confirm-dialog::backdrop { background: #101f25a8; }
 .ltr { direction: ltr; unicode-bidi: isolate; text-align: left; }
 .page-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .9rem; margin-bottom: .85rem; }
@@ -290,49 +309,61 @@ tbody tr:last-child td { border-bottom: 0; }
   .breadcrumbs li:last-child:nth-child(n + 3)::before { content: "…"; }
   .question-card-state { flex: 1 1 100%; margin-inline-start: 0; }
 }
-/* ---------- Below 768px: collapsed top navigation and card tables ---------- */
+/* ---------- Below 768px: collapsed top navigation ---------- */
 @media (max-width: 767px) {
   .topnav { gap: .6rem; padding-inline: .85rem; }
   .topnav-nav, .topnav-user-name, .topnav-role { display: none; }
   .topnav-menu { display: inline-flex; }
   .topnav-logout span { display: none; }
   .button, .button-small { min-height: 44px; }
-  .table-wrap { overflow-x: visible; border: 0; background: transparent; border-radius: 0; }
-  .table-wrap table, .table-wrap tbody { display: block; width: 100%; }
-  .table-wrap thead { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  .table-wrap thead th { position: static; }
-  /* One row becomes one calm card: a title line with its status badge, a short
-     run of labelled facts, then a footer holding the single primary action.
-     `tr::before` is a zero-height flex item that forces the line break after
-     the title, so the facts never start mid-line. */
-  .table-wrap tr { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .85rem; margin-bottom: .7rem; padding: .7rem .9rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); }
-  .table-wrap tr::before { content: ""; flex: 0 0 100%; order: 3; height: 0; }
-  .table-wrap td { display: block; flex: 0 1 auto; order: 4; min-width: 0; max-width: 100%; padding: 0; border: 0; font-size: .95rem; white-space: normal; }
-  .table-wrap td::before { content: attr(data-label) ": "; color: var(--color-muted); font-size: .82rem; }
-  .table-wrap td[data-card="title"] { order: 1; flex: 1 1 60%; font-size: 1rem; font-weight: 700; }
-  .table-wrap td[data-card="status"] { order: 2; flex: 0 0 auto; }
-  .table-wrap td[data-card="check"] { order: 0; flex: 0 0 auto; }
-  /* Auxiliary columns (row numbers) are noise once a row is a card. */
-  .table-wrap td[data-card="aux"] { display: none; }
-  .table-wrap td[data-card="title"]::before,
-  .table-wrap td[data-card="status"]::before,
-  .table-wrap td[data-card="check"]::before,
-  .table-wrap td[data-card="actions"]::before { content: none; }
-  .table-wrap td[data-card="actions"] { order: 5; flex: 1 1 100%; margin-top: .1rem; padding-top: .6rem; border-top: 1px solid var(--color-border); }
-  .table-wrap td[data-card="actions"] .actions { margin-top: 0; }
-  /* The card footer keeps the action at its natural size; the «⋯» menu sits at
-     the far end of the row instead of stretching the button. */
-  .table-wrap td[data-card="actions"] .actions > .button,
-  .table-wrap td[data-card="actions"] .actions > form { flex: 0 1 auto; }
-  .table-wrap td[data-card="actions"] .actions > .row-menu { margin-inline-start: auto; }
-  .table-wrap .check-cell { width: auto; }
   .actions .button { flex: 1 1 auto; }
+}
+/* ---------- A list stacks into rows when its own column is narrow ---------- */
+/* A container query, not a media query: the width that matters is the width of
+   the list, not of the window. The admin shell keeps a 260px sidebar from
+   1024px up, so a list there has no more room than it does on a tablet.
+   One row becomes one calm card: the title with its badge, at most two short
+   labelled lines, then a footer with the single primary action and «⋯». */
+@container list (max-width: 639px) {
+  .table-wrap table { display: block; border: 0; border-radius: 0; background: transparent; }
+  .table-wrap thead { display: none; }
+  .table-wrap tbody { display: block; }
+  .table-wrap tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .15rem .75rem; margin-bottom: .6rem; padding: .7rem .85rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); }
+  .table-wrap td { display: block; min-width: 0; padding: 0; border: 0; font-size: .95rem; }
+  .table-wrap td[data-mobile="title"] { grid-column: 1; grid-row: 1; font-size: 1rem; font-weight: 700; }
+  .table-wrap td[data-mobile="status"], .table-wrap td[data-mobile="check"] { grid-column: 2; grid-row: 1; justify-self: end; }
+  .table-wrap td[data-mobile="subtitle"] { grid-column: 1 / -1; grid-row: 2; color: var(--color-muted); }
+  .table-wrap td[data-mobile="meta"] { grid-column: 1 / -1; grid-row: 3; color: var(--color-muted); font-size: .88rem; }
+  /* Only the two fact lines name themselves; the title and the badge read on
+     their own, and the footer is recognisably a footer. */
+  .table-wrap td[data-mobile="subtitle"]::before,
+  .table-wrap td[data-mobile="meta"]::before { content: attr(data-label) ": "; font-size: .82rem; }
+  /* A fact line with nothing to say (a question set without a description)
+     disappears instead of printing a bare label. */
+  .table-wrap td[data-mobile="subtitle"]:empty,
+  .table-wrap td[data-mobile="meta"]:empty { display: none; }
+  .table-wrap td[data-mobile="actions"] { grid-column: 1 / -1; grid-row: 4; margin-top: .25rem; padding-top: .6rem; border-top: 1px solid var(--color-border); }
+  .table-wrap td[data-mobile="actions"] .actions { margin-top: 0; }
+  /* The footer keeps the action at its natural size; the «⋯» menu sits at the
+     far end of the row instead of stretching the button. */
+  .table-wrap td[data-mobile="actions"] .actions > .button,
+  .table-wrap td[data-mobile="actions"] .actions > form { flex: 0 1 auto; }
+  .table-wrap td[data-mobile="actions"] .actions > .row-menu { margin-inline-start: auto; }
+  /* A tick box heads the row, in front of the title. */
+  .table-wrap tr:has(> td[data-mobile="check"]) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .table-wrap tr:has(> td[data-mobile="check"]) > td[data-mobile="check"] { grid-column: 1; }
+  .table-wrap tr:has(> td[data-mobile="check"]) > td[data-mobile="title"] { grid-column: 2; }
+  .table-wrap tr:has(> td[data-mobile="check"]) > td[data-mobile="status"] { grid-column: 3; }
+  .table-wrap .check-cell { width: auto; }
+  /* A grouped list already sits on a card, so its rows are hairlines rather
+     than another card inside the card. */
+  .semester-group .table-wrap tr { padding: .8rem 0; background: transparent; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; }
+  .semester-group .table-wrap tr:last-child { border-bottom: 0; padding-bottom: 0; }
 }
 @media (max-width: 430px) {
   .container { width: calc(100% - 1rem); }
   .auth-container { width: calc(100% - 1rem); }
-  th, td { padding: .65rem; }
-  .table-wrap tr { padding: .65rem .8rem; }
+  .table-wrap tr { padding: .65rem .75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
