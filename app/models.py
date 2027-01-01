@@ -241,28 +241,132 @@ class Answers(db.Model):
     answer_option_id = db.Column(db.Integer, db.ForeignKey("answer_options.id"), nullable=False)
 
 
-class DecisionRules(db.Model):
+class DecisionRule(db.Model):
+    """A reviewed recommendation rule. Rules are deactivated, never deleted."""
+
     __tablename__ = "decision_rules"
+    __table_args__ = (
+        UniqueConstraint("name", name="unique_decision_rule_name"),
+        UniqueConstraint("scope", "priority", name="unique_decision_rule_priority"),
+        CheckConstraint(
+            "scope IN ('PROFESSOR', 'CLASS')", name="valid_decision_rule_scope"
+        ),
+        CheckConstraint(
+            "operator IN ('LT', 'LTE', 'GT', 'GTE', 'BETWEEN')",
+            name="valid_decision_rule_operator",
+        ),
+        CheckConstraint(
+            "level IN ('CRITICAL', 'ATTENTION', 'NORMAL', 'EXCELLENT')",
+            name="valid_decision_rule_level",
+        ),
+        CheckConstraint(
+            "(scope = 'PROFESSOR' AND metric IN ('weighted_average', "
+            "'participation_rate', 'eligible_responses', "
+            "'delta_vs_previous_semester', 'lowest_question_average')) OR "
+            "(scope = 'CLASS' AND metric IN ('average', 'participation_rate', "
+            "'response_count', 'lowest_question_average'))",
+            name="valid_decision_rule_metric",
+        ),
+        CheckConstraint("length(name) BETWEEN 3 AND 80", name="valid_decision_rule_name_length"),
+        CheckConstraint(
+            "length(recommendation_text) BETWEEN 5 AND 500",
+            name="valid_decision_rule_text_length",
+        ),
+        CheckConstraint(
+            "threshold_max IS NULL OR threshold_max > threshold_min",
+            name="valid_decision_rule_thresholds",
+        ),
+        CheckConstraint(
+            "(operator = 'BETWEEN' AND threshold_max IS NOT NULL) OR "
+            "(operator != 'BETWEEN' AND threshold_max IS NULL)",
+            name="valid_decision_rule_operator_threshold",
+        ),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
-    metric = db.Column(db.String(100), nullable=False)
-    operator = db.Column(db.String(20), nullable=False)
-    threshold = db.Column(db.Float, nullable=False)
-    recommendation = db.Column(db.Text, nullable=False)
+    name = db.Column(db.String(80), nullable=False)
+    scope = db.Column(db.String(20), nullable=False)
+    metric = db.Column(db.String(40), nullable=False)
+    operator = db.Column(db.String(10), nullable=False)
+    threshold_min = db.Column(db.Numeric(10, 4), nullable=False)
+    threshold_max = db.Column(db.Numeric(10, 4), nullable=True)
+    level = db.Column(db.String(20), nullable=False)
+    recommendation_text = db.Column(db.String(500), nullable=False)
     priority = db.Column(db.Integer, nullable=False)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
+    updated_at = db.Column(
+        db.DateTime, nullable=False, default=utc_now_naive, onupdate=utc_now_naive
+    )
 
 
-class RecommendationLogs(db.Model):
-    __tablename__ = "recommendation_logs"
+class DecisionRun(db.Model):
+    """One recorded analysis of a semester; earlier runs stay untouched."""
 
-    id = db.Column(db.Integer, primary_key=True)
-    professor_id = db.Column(db.Integer, db.ForeignKey("professors.id"), nullable=False)
+    __tablename__ = "decision_runs"
+
+    id = db.Column(db.Text, primary_key=True, nullable=False, default=lambda: uuid4().hex)
     semester_id = db.Column(db.Integer, db.ForeignKey("semesters.id"), nullable=False)
-    rule_id = db.Column(db.Integer, db.ForeignKey("decision_rules.id"), nullable=False)
-    metric_value = db.Column(db.Float, nullable=False)
-    recommendation_text = db.Column(db.Text, nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_by_admin_id = db.Column(
+        db.Integer, db.ForeignKey("users.id"), nullable=False
+    )
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
+    counts = db.Column(db.JSON, nullable=False, default=dict)
+
+
+class RecommendationLog(db.Model):
+    """One recommendation snapshot for a professor or a class evaluation.
+
+    Every snapshot column is immutable after creation; only the review columns
+    (``review_status``, ``review_note``, ``reviewed_by_admin_id``, ``reviewed_at``)
+    may change, and only through the decision service. Nothing here identifies a
+    student.
+    """
+
+    __tablename__ = "recommendation_logs"
+    __table_args__ = (
+        CheckConstraint(
+            "subject_type IN ('PROFESSOR', 'CLASS')", name="valid_log_subject_type"
+        ),
+        CheckConstraint(
+            "level IN ('CRITICAL', 'ATTENTION', 'INSUFFICIENT_DATA', 'NORMAL', "
+            "'EXCELLENT')",
+            name="valid_log_level",
+        ),
+        CheckConstraint(
+            "review_status IN ('PENDING', 'ACCEPTED', 'DISMISSED')",
+            name="valid_log_review_status",
+        ),
+        CheckConstraint(
+            "(subject_type = 'PROFESSOR' AND professor_id IS NOT NULL AND "
+            "class_evaluation_id IS NULL) OR (subject_type = 'CLASS' AND "
+            "class_evaluation_id IS NOT NULL AND professor_id IS NULL)",
+            name="valid_log_one_subject",
+        ),
+        CheckConstraint(
+            "review_note IS NULL OR length(review_note) <= 500",
+            name="valid_log_review_note_length",
+        ),
+    )
+
+    id = db.Column(db.Text, primary_key=True, nullable=False, default=lambda: uuid4().hex)
+    run_id = db.Column(db.Text, db.ForeignKey("decision_runs.id"), nullable=False)
+    subject_type = db.Column(db.String(20), nullable=False)
+    professor_id = db.Column(db.Integer, db.ForeignKey("professors.id"), nullable=True)
+    class_evaluation_id = db.Column(
+        db.Integer, db.ForeignKey("class_evaluations.id"), nullable=True
+    )
+    level = db.Column(db.String(20), nullable=False)
+    metrics_snapshot = db.Column(db.JSON, nullable=False, default=dict)
+    matched_rules = db.Column(db.JSON, nullable=False, default=list)
+    primary_recommendation = db.Column(db.Text, nullable=False)
+    explanation = db.Column(db.Text, nullable=False)
+    review_status = db.Column(db.String(20), nullable=False, default="PENDING")
+    review_note = db.Column(db.String(500), nullable=True)
+    reviewed_by_admin_id = db.Column(
+        db.Integer, db.ForeignKey("users.id"), nullable=True
+    )
+    reviewed_at = db.Column(db.DateTime, nullable=True)
 
 
 def _ensure_search_key(mapper, connection, target):

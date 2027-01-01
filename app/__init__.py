@@ -143,7 +143,25 @@ def create_app(config_object=None):
                 )
             )
             db.session.commit()
+        from app.services.decisions import ensure_default_rules
+
+        rules = ensure_default_rules()
+        click.echo(
+            f"Default decision rules: {rules['created']} created, "
+            f"{rules['skipped']} already existed."
+        )
         click.echo("Database initialized. Default administrator: admin / admin123")
+
+    @app.cli.command("seed-rules")
+    def seed_rules_command():
+        """Create the default decision rules; existing names are skipped."""
+        from app.services.decisions import ensure_default_rules
+
+        rules = ensure_default_rules()
+        click.echo(
+            f"Decision rules: {rules['created']} created, "
+            f"{rules['skipped']} already existed."
+        )
 
     @app.cli.command("seed-demo")
     @click.option(

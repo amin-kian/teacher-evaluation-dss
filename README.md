@@ -369,18 +369,40 @@ erDiagram
     }
     decision_rules {
         int id PK
+        text name UK
+        text scope
         text metric
         text operator
-        float threshold
-        text recommendation
+        decimal threshold_min
+        decimal threshold_max
+        text level
+        text recommendation_text
         int priority
+        bool is_active
+        int scope_priority UK
+    }
+    decision_runs {
+        text id PK
+        int semester_id FK
+        int created_by_admin_id FK
+        datetime created_at
+        json counts
     }
     recommendation_logs {
-        int id PK
-        int professor_id FK
-        int semester_id FK
-        int rule_id FK
-        float metric_value
+        text id PK
+        text run_id FK
+        text subject_type
+        int professor_id FK "nullable"
+        int class_evaluation_id FK "nullable"
+        text level
+        json metrics_snapshot
+        json matched_rules
+        text primary_recommendation
+        text explanation
+        text review_status
+        text review_note "nullable"
+        int reviewed_by_admin_id FK "nullable"
+        datetime reviewed_at "nullable"
     }
 
     users ||--o| students : "پروفایل دانشجو"
@@ -401,9 +423,11 @@ erDiagram
     evaluation_submissions ||--o{ answers : "پاسخ‌ها"
     questions ||--o{ answers : "به سؤال"
     answer_options ||--o{ answers : "گزینه"
+    semesters ||--o{ decision_runs : "در"
+    users ||--o{ decision_runs : "ثبت کرد"
+    decision_runs ||--o{ recommendation_logs : "شامل"
     professors ||--o{ recommendation_logs : "برای"
-    semesters ||--o{ recommendation_logs : "در"
-    decision_rules ||--o{ recommendation_logs : "بر پایه"
+    class_evaluations ||--o{ recommendation_logs : "برای"
 ```
 
 ### توصیف جدول‌ها (یک خط برای هر جدول)
@@ -425,11 +449,13 @@ erDiagram
 | `evaluation_participation` | نیمهٔ شناساننده: «کدام دانشجو در کدام ارزشیابی شرکت کرد» (بدون هیچ پیوندی به پاسخ‌ها) |
 | `evaluation_submissions` | پاسخ‌برگ بی‌نام: کلید UUID تصادفی، ارزشیابی و تاریخ روز؛ `WITHOUT ROWID` |
 | `answers` | پاسخ هر سؤال یک پاسخ‌برگ، یکتا روی (پاسخ‌برگ، سؤال)؛ کلید UUID و `WITHOUT ROWID` |
-| `decision_rules` | **استفاده‌نشده:** قواعد تصمیم (معیار، عملگر، آستانه، توصیه، اولویت) |
-| `recommendation_logs` | **استفاده‌نشده:** ثبت توصیه‌های تولیدشده برای استاد در یک نیم‌سال |
+| `decision_rules` | قواعد تصمیم‌یار: نام یکتا، دامنهٔ `PROFESSOR`/`CLASS`، شاخص، عملگر (`LT`/`LTE`/`GT`/`GTE`/`BETWEEN`)، آستانهٔ کمینه/بیشینه (`Decimal`)، سطح، متن پیشنهاد، اولویت یکتا در هر دامنه و پرچم فعال؛ هرگز حذف نمی‌شود و فقط غیرفعال می‌شود |
+| `decision_runs` | هر اجرای تحلیل یک نیم‌سال با شناسهٔ UUID، مدیر ثبت‌کننده، زمان و شمارش‌ها (استادان/کلاس‌های تصمیم‌گرفته، رد‌شده به دلیل نبود داده و شمار هر سطح) در JSON |
+| `recommendation_logs` | عکس فوری تغییرناپذیر هر پیشنهاد: اجرا، نوع مورد، دقیقاً یکی از `professor_id`/`class_evaluation_id` (قید CHECK)، سطح (شامل `INSUFFICIENT_DATA`)، `metrics_snapshot`، `matched_rules`، پیشنهاد اصلی، توضیح، و چهار ستون بررسی (`review_status`، `review_note`، `reviewed_by_admin_id`، `reviewed_at`) |
 
 - در ۶ جدول (`students`، `professors`، `departments`، `courses`، `semesters`، `question_sets`) ستون `search_key` وجود دارد که پیش از درج/به‌روزرسانی با رویداد SQLAlchemy از متن نرمال‌شده پر می‌شود و جست‌وجوی زنده روی آن انجام می‌شود.
-- `decision_rules` و `recommendation_logs` فقط در `app/models.py` تعریف شده‌اند و هیچ سرویس، مسیر، قالب یا آزمونی از آن‌ها استفاده نمی‌کند.
+- قیدهای CHECK پایگاه‌داده دامنه/شاخص/سطح/عملگر قواعد، بازهٔ آستانه (`threshold_max > threshold_min` و فقط برای `BETWEEN`)، طول نام/متن/یادداشت و «دقیقاً یک موضوع» در `recommendation_logs` را تضمین می‌کنند؛ سرویس `app/services/decisions.py` نیز همان قواعد را با پیام‌های فارسی بررسی می‌کند.
+- جدول‌های قدیمی و استفاده‌نشدهٔ `DecisionRules`/`RecommendationLogs` (بدون هیچ ارجاعی در کد) حذف شدند و جای آن‌ها را مدل‌های بالا گرفتند؛ هیچ مدل مرتبط با «Advisor» در مخزن نبود.
 
 ## ساختار پروژه
 
@@ -438,7 +464,7 @@ teacher-evaluation-dss/
 ├── app/
 │   ├── __init__.py           # create_app، فیلترهای Jinja (jalali/tehran)، دستورهای init-db و seed-demo
 │   ├── extensions.py         # نمونه‌های db و csrf
-│   ├── models.py             # ۱۷ مدل SQLAlchemy و رویداد پرکردن search_key
+│   ├── models.py             # ۱۸ مدل SQLAlchemy و رویداد پرکردن search_key
 │   ├── auth.py               # ورود/ثبت‌نام/خروج، login_required و role_required
 │   ├── routes.py             # صفحهٔ ریشه، سه پیشخوان و «کلاس‌های من» دانشجو/استاد
 │   ├── student.py            # Blueprint دانشجو: «ارزشیابی‌های من»، فرم بی‌نام، ثبت اتمیک، صفحهٔ سپاس
@@ -628,7 +654,7 @@ teacher-evaluation-dss/
 موارد زیر **هنوز در مخزن نیستند** و فقط برای ادامهٔ کار فهرست شده‌اند:
 
 - **گزارش‌های مدیر و خروجی CSV:** هیچ صفحهٔ گزارش تجمیعی، رتبه‌بندی استادان یا خروجی CSV/Excel در کد نیست.
-- **قواعد تصمیم و توصیه‌ها:** جدول‌های `decision_rules` و `recommendation_logs` فقط مدل‌اند؛ سرویس ارزیابی قواعد، موتور توصیه، صفحهٔ مدیریت قواعد و نمایش توصیه به استاد ساخته نشده است.
+- **تصمیم‌یار:** موتور قواعد و ثبت اجرا در `app/services/decisions.py` ساخته شده است؛ صفحه‌های مدیریت قوانین و پیشنهادها در گام‌های بعدی افزوده می‌شوند.
 - **سناریوی ارائه:** `seed-demo` و `seed-demo --with-answers` هر سه وضعیت ارزشیابی، هر چهار وضعیت حساب، یک ثبت‌نام حذف‌شده، دو نیم‌سال و کلاس‌های بسته/باز/کم‌پاسخ را می‌سازند، ولی چند پرسش‌نامه (پیش‌نویس/بایگانی) و سناریوی گام‌به‌گام ارائه هنوز تدوین نشده است.
 
 > آنچه پیش‌تر در این نقشه بود و اکنون ساخته شده است: نتایج و نمودار استاد (`/professor/results` و `/professor/results/<id>` با Chart.js محلی)، یک مسیر محاسبهٔ واحد در `app/services/scoring.py` با قاعدهٔ نمایش یکسان برای همهٔ نقش‌ها، و دادهٔ پاسخ‌دار نمونه (`seed-demo --with-answers`).

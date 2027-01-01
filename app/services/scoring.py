@@ -842,3 +842,137 @@ def class_report_rows(
         )
     return report
 
+
+
+# ---------------------------------------------------------------------------
+# Metric snapshot for the decision engine
+# ---------------------------------------------------------------------------
+
+
+def _lowest_question_average(detail) -> Decimal | None:
+    """Lowest question average of a scored class result, or ``None``."""
+    values = [
+        question["average"]
+        for question in detail["questions"]
+        if question["average"] is not None
+    ]
+    return min(values) if values else None
+
+
+def _previous_semester(semester):
+    """The semester right before ``semester`` by start date, or ``None``."""
+    if semester is None:
+        return None
+    return (
+        db.session.query(Semesters)
+        .filter(Semesters.start_date < semester.start_date)
+        .order_by(Semesters.start_date.desc(), Semesters.id.desc())
+        .first()
+    )
+
+
+def decision_metrics(semester_id, *, now=None) -> dict:
+    """Decision-engine metrics for every professor and eligible class.
+
+    Every value is built here from the same reads as the reports, so the
+    decision page never computes a number of its own. Subjects without any
+    eligible data are left out and counted in ``skipped_no_data``; the engine
+    records the low-sample rule for professors, so a professor below
+    ``LOW_SAMPLE_RESPONSES`` still appears (with ``low_sample`` true) and
+    receives no rule evaluation. ``metrics`` values are Decimal/int/None.
+
+    * professor participation is the share of active enrollments of the
+      professor's **eligible** classes that took part (capped at 100), the same
+      shape as the class participation percentage;
+    * ``delta_vs_previous_semester`` is the current weighted score minus the
+      previous semester's weighted score (``None`` when that semester has no
+      eligible class for the professor);
+    * ``lowest_question_average`` is the lowest question average among the
+      subject's eligible classes.
+    """
+    semester = db.session.get(Semesters, int(semester_id))
+    ranking = professor_ranking(semester_id=semester_id, now=now)
+    details = _details(_scope_rows(semester_id=semester_id), now=now)
+    previous = _previous_semester(semester)
+
+    participants: dict[int, int] = {}
+    enrolled: dict[int, int] = {}
+    lowest: dict[int, Decimal] = {}
+    for _evaluation, _offering, _course, professor, _semester, detail in details:
+        if not (detail["visible"] and detail["average"] is not None):
+            continue
+        participants[professor.id] = participants.get(professor.id, 0) + detail[
+            "participants"
+        ]
+        enrolled[professor.id] = enrolled.get(professor.id, 0) + detail["enrolled"]
+        value = _lowest_question_average(detail)
+        if value is not None:
+            current = lowest.get(professor.id)
+            if current is None or value < current:
+                lowest[professor.id] = value
+
+    professors = []
+    skipped_professors = 0
+    for row in ranking:
+        if row["average"] is None:
+            skipped_professors += 1
+            continue
+        delta = None
+        if previous is not None:
+            previous_score = professor_score(
+                row["professor_id"], semester_id=previous.id, now=now
+            )
+            if previous_score and previous_score["average"] is not None:
+                delta = (row["average"] - previous_score["average"]).quantize(
+                    QUANT, rounding=ROUND_HALF_UP
+                )
+        attended = participants.get(row["professor_id"], 0)
+        seats = enrolled.get(row["professor_id"], 0)
+        rate = min(percent(attended, seats), 100) if seats else 0
+        professors.append(
+            {
+                "professor_id": row["professor_id"],
+                "name": row["name"],
+                "metrics": {
+                    "weighted_average": row["average"],
+                    "participation_rate": rate,
+                    "eligible_responses": row["eligible_responses"],
+                    "delta_vs_previous_semester": delta,
+                    "lowest_question_average": lowest.get(row["professor_id"]),
+                },
+                "low_sample": row["eligible_responses"] < LOW_SAMPLE_RESPONSES,
+            }
+        )
+
+    classes = []
+    skipped_classes = 0
+    for evaluation, offering, course, professor, _semester, detail in details:
+        if not (detail["visible"] and detail["average"] is not None):
+            skipped_classes += 1
+            continue
+        classes.append(
+            {
+                "evaluation_id": evaluation.id,
+                "professor_id": professor.id,
+                "course_name": course.name,
+                "class_code": offering.class_code,
+                "professor_name": f"{professor.first_name} {professor.last_name}",
+                "name": (
+                    f"{course.name} · گروه {offering.class_code} · "
+                    f"{professor.first_name} {professor.last_name}"
+                ),
+                "metrics": {
+                    "average": detail["average"],
+                    "participation_rate": detail["participation"],
+                    "response_count": detail["submissions"],
+                    "lowest_question_average": _lowest_question_average(detail),
+                },
+            }
+        )
+    return {
+        "professors": professors,
+        "classes": classes,
+        "skipped_no_data": skipped_professors + skipped_classes,
+        "skipped_professors": skipped_professors,
+        "skipped_classes": skipped_classes,
+    }

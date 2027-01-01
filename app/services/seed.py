@@ -766,6 +766,7 @@ def seed_demo_data(*, with_answers=False):
     for code, first_name, last_name in DEMO_STUDENTS:
         logins.append(f"Student: {code} / {DEMO_PASSWORD} — {first_name} {last_name}")
     logins.append("Admin: admin / admin123")
+    decision_run = _ensure_demo_decision_run(semester) if with_answers else None
     return {
         "professors": len(DEMO_PROFESSORS),
         "students": len(DEMO_STUDENTS),
@@ -777,9 +778,63 @@ def seed_demo_data(*, with_answers=False):
         "evaluations": 3 + (6 if with_answers else 0),
         "demo_evaluation_id": evaluation.id,
         "answers": answer_rows,
-        "summary": _answer_summary(answer_rows),
+        "summary": _answer_summary(answer_rows) + _decision_summary(decision_run),
+        "decisions": decision_run,
         "logins": logins,
     }
+
+
+def _ensure_demo_decision_run(semester):
+    """One demo decision run per semester, so «پیشنهادها» is not empty.
+
+    The default rules are created first; the run is recorded only once per
+    semester so repeating `seed-demo --with-answers` never adds a second run.
+    """
+    from werkzeug.security import generate_password_hash
+
+    from app.models import DecisionRun, Users
+    from app.services import decisions as decision_service
+
+    decision_service.ensure_default_rules()
+    existing = (
+        db.session.query(DecisionRun)
+        .filter(DecisionRun.semester_id == semester.id)
+        .order_by(DecisionRun.created_at.asc(), DecisionRun.id.asc())
+        .first()
+    )
+    if existing is not None:
+        return existing
+    admin = db.session.query(Users).filter_by(username="admin").first()
+    if admin is None:
+        admin = Users(
+            username="admin",
+            password_hash=generate_password_hash("admin123"),
+            role="ADMIN",
+            status="ACTIVE",
+        )
+        db.session.add(admin)
+        db.session.commit()
+    return decision_service.run_decisions(semester.id, admin.id)
+
+
+def _decision_summary(run):
+    if run is None:
+        return []
+    counts = run.counts or {}
+    levels = counts.get("levels", {})
+    parts = [
+        f"{level} {levels[level]}"
+        for level in ("CRITICAL", "ATTENTION", "INSUFFICIENT_DATA", "NORMAL", "EXCELLENT")
+        if levels.get(level)
+    ]
+    lines = [
+        "Decision run: "
+        f"{counts.get('professors_decided', 0)} professors, "
+        f"{counts.get('classes_decided', 0)} classes, "
+        f"{counts.get('skipped_no_data', 0)} skipped for no data"
+        + (f" ({', '.join(parts)})" if parts else "")
+    ]
+    return lines
 
 
 def _answer_summary(answer_rows):
