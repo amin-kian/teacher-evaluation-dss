@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/live_list.html' import live_list_form %}
+{% block title %}گزارش {{ professor_name }}{% endblock %}
+{% block content %}
+<div class="report-page" data-report-page="professor-detail">
+{{ page_header(professor_name, 'گزارش کامل نتیجه‌های این استاد در نیم‌سال انتخاب‌شده.', trail=[('مقایسه اساتید', url_for('reports.professors'))], back_url=back_target()) }}
+<p class="muted" data-professor-code>کد پرسنلی: <bdi class="ltr" dir="ltr">{{ personnel_code }}</bdi></p>
+<div data-live-list>
+{% set is_filtered = request.args.get('semester') %}
+<form class="filters card" method="get" action="{{ url_for('reports.professor_detail', professor_id=professor.id) }}" data-live-form>
+  <div class="field"><label for="semester">نیم‌سال</label><select id="semester" name="semester"><option value="all" {% if semester_filter == 'all' %}selected{% endif %}>همه نیم‌سال‌ها</option>{% for semester in semesters %}<option dir="auto" value="{{ semester.id }}" {% if (semester_filter|string) == (semester.id|string) %}selected{% endif %}>{{ semester.title }}{% if semester.is_active %} (فعال){% endif %}</option>{% endfor %}</select></div>
+  <a class="button button-secondary live-clear" href="{{ url_for('reports.professor_detail', professor_id=professor.id) }}" data-live-clear {% if not is_filtered %}hidden{% endif %}>پاک کردن فیلترها</a>
+</form>
+<div class="live-progress" data-live-progress aria-hidden="true"></div>
+<div class="visually-hidden" data-live-announcer aria-live="polite" aria-atomic="true"></div>
+<div class="live-results" data-live-results>{% include 'components/professor_results.html' %}</div>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/results_charts.js') }}" defer></script>
+{% endblock %}

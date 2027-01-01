@@ -8,7 +8,14 @@ its state badge and the standard reason text instead of an average.
 """
 
 from app.extensions import db
-from app.models import Departments, Semesters
+from app.models import (
+    ClassOfferings,
+    Courses,
+    Departments,
+    Professors,
+    Semesters,
+)
+from app.services import evaluations as evaluation_service
 from app.services import scoring
 from app.services import semesters as semester_service
 from app.utils.search import normalize_search
@@ -327,6 +334,80 @@ def class_rows(
             continue
         result.append(row)
     return result
+
+
+def professor_detail_page(professor_id, *, semester_raw=None, now=None):
+    """Everything the administrator professor report renders for one filter.
+
+    It reuses the professor result view models (same summary, trend chart and
+    class rows) so the administrator and the professor read the same partials.
+    """
+    from app.services import professor_results as professor_results_service
+
+    professor = db.session.get(Professors, professor_id)
+    if professor is None:
+        return None
+    semester_id, is_all = semester_scope(semester_raw)
+    summary = scoring.professor_results(
+        professor_id, semester_id=semester_id, now=now
+    )
+    show_score = not is_all and summary["score"] is not None
+    rows = professor_results_service.class_rows(
+        professor_id, semester_id=semester_id, now=now
+    )
+    return {
+        "professor": professor,
+        "professor_name": f"{professor.first_name} {professor.last_name}",
+        "personnel_code": professor.personnel_code,
+        "rows": rows,
+        "total": len(rows),
+        "query": "",
+        "semester_id": semester_id,
+        "semester_filter": _semester_filter_value(semester_id, is_all),
+        "semesters": summary["semesters"],
+        "is_all": is_all,
+        "summary": summary,
+        "show_score": show_score,
+        "eligible_classes": summary["eligible_classes"],
+        "eligible_submissions": summary["total_submissions"],
+        "trend": professor_results_service._trend_chart(summary["trend"]),
+        "row_link_endpoint": "reports.class_detail",
+        "print_filters": _filters_text(
+            [("نیم‌سال", _semester_title(semester_id, is_all))]
+        ),
+    }
+
+
+def class_detail_page(evaluation_id, *, now=None):
+    """One class result for the administrator, or ``None`` for an unknown id."""
+    from app.services import professor_results as professor_results_service
+
+    evaluation = evaluation_service.get_evaluation(evaluation_id)
+    if evaluation is None:
+        return None
+    offering = db.session.get(ClassOfferings, evaluation.class_offering_id)
+    if offering is None:
+        return None
+    course = db.session.get(Courses, offering.course_id)
+    professor = db.session.get(Professors, offering.professor_id)
+    semester = db.session.get(Semesters, offering.semester_id)
+    if course is None or professor is None or semester is None:
+        return None
+    detail = scoring.class_result(evaluation, now=now)
+    return {
+        "evaluation": evaluation,
+        "offering": offering,
+        "course": course,
+        "professor": professor,
+        "professor_name": f"{professor.first_name} {professor.last_name}",
+        "semester": semester,
+        "detail": detail,
+        "state": detail["state"],
+        "state_label": evaluation_service.state_label(detail["state"]),
+        "state_badge": evaluation_service.state_badge(detail["state"]),
+        "charts": professor_results_service._charts(detail),
+        "question_count": len(detail["questions"]),
+    }
 
 
 def classes_page(

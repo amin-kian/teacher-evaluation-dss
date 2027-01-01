@@ -12,7 +12,7 @@
   <thead><tr><th>درس</th><th>گروه و استاد</th><th>دانشجو</th><th>نتیجه</th></tr></thead><tbody>
   {% for row in rows %}
   <tr>
-    <td data-mobile="title" data-label="درس"><a class="row-link" dir="auto" href="/admin/reports/classes/{{ row.evaluation_id }}?next={{ current_url()|urlencode }}">{{ row.course_name }}</a></td>
+    <td data-mobile="title" data-label="درس"><a class="row-link" dir="auto" href="{{ url_for('reports.class_detail', evaluation_id=row.evaluation_id, next=current_url()) }}">{{ row.course_name }}</a></td>
     <td data-mobile="subtitle" data-label="گروه و استاد">گروه <span class="ltr" dir="ltr">{{ row.class_code }}</span> · <span dir="auto">{{ row.professor_name }}</span></td>
     <td data-mobile="meta" data-label="دانشجو">
       <span class="meta-line"><bdi class="ltr" dir="ltr">{{ row.submissions }}</bdi> از <bdi class="ltr" dir="ltr">{{ row.enrolled }}</bdi> دانشجو</span>

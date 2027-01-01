@@ -3,6 +3,7 @@
    once two semesters have eligible classes. #}
 {% from 'components/empty_state.html' import empty_state %}
 {% from 'components/badge.html' import badge %}
+{% set link_endpoint = row_link_endpoint if row_link_endpoint is defined else 'main.professor_class_result' %}
 <div data-live-fragment data-page="1">
   <p class="results-count" data-result-count>{{ total }} کلاس پیدا شد.</p>
   <div class="result-stack">
@@ -35,7 +36,7 @@
   <thead><tr><th>درس</th><th>گروه و نیم‌سال</th><th>پاسخ‌ها</th><th>نتیجه</th></tr></thead><tbody>
   {% for row in rows %}
   <tr>
-    <td data-mobile="title" data-label="درس"><a class="row-link" dir="auto" href="{{ url_for('main.professor_class_result', evaluation_id=row.evaluation.id) }}">{{ row.course.name }}</a></td>
+    <td data-mobile="title" data-label="درس"><a class="row-link" dir="auto" href="{% if row_link_next is defined and row_link_next %}{{ url_for(link_endpoint, evaluation_id=row.evaluation.id, next=row_link_next) }}{% else %}{{ url_for(link_endpoint, evaluation_id=row.evaluation.id) }}{% endif %}">{{ row.course.name }}</a></td>
     <td data-mobile="subtitle" data-label="گروه و نیم‌سال">گروه <span class="ltr" dir="ltr">{{ row.offering.class_code }}</span> · <span dir="auto">{{ row.semester.title }}</span></td>
     <td data-mobile="meta" data-label="پاسخ‌ها">{{ row.detail.submissions }} از {{ row.detail.enrolled }} دانشجو{% if not row.detail.visible %} · <span class="muted">{{ row.detail.hidden_summary }}</span>{% endif %}</td>
     <td data-mobile="status" data-label="نتیجه">{% if row.detail.visible %}<bdi class="ltr" dir="ltr">{{ row.detail.average }}</bdi> {{ badge(row.detail.band_label, row.detail.band_badge) }}{% else %}{{ badge(row.state_label, row.state_badge) }}{% endif %}</td>

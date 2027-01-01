@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% block title %}نتیجهٔ {{ course.name }} — گروه {{ offering.class_code }}{% endblock %}
+{% block content %}
+<div class="report-page" data-report-page="class-detail">
+{{ page_header(course.name, 'گروه ' ~ offering.class_code ~ ' · ' ~ professor_name ~ ' · ' ~ semester.title, trail=[('گزارش کلاس‌ها', url_for('reports.classes'))], back_url=back_target()) }}
+{% include 'components/class_result_body.html' %}
+</div>
+{% endblock %}
+{% block scripts %}
+{% if charts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/results_charts.js') }}" defer></script>
+{% endif %}
+{% endblock %}

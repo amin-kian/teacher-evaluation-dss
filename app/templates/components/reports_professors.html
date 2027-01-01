@@ -21,7 +21,7 @@
   {% for row in rows %}
   <tr>
     <td data-mobile="check" data-label="رتبه">{{ badge((row.rank|string) if row.rank is not none else '—', 'info') }}</td>
-    <td data-mobile="title" data-label="استاد"><a class="row-link" dir="auto" href="/admin/reports/professors/{{ row.professor_id }}?next={{ current_url()|urlencode }}">{{ row.name }}</a></td>
+    <td data-mobile="title" data-label="استاد"><a class="row-link" dir="auto" href="{{ url_for('reports.professor_detail', professor_id=row.professor_id, next=current_url()) }}">{{ row.name }}</a></td>
     <td data-mobile="subtitle" data-label="خلاصه">
       <span class="meta-line">{{ row.eligible_classes }} کلاس واجد شرایط · <bdi class="ltr" dir="ltr">{{ row.eligible_responses }}</bdi> پاسخ</span>
       {% if row.low_sample %}<span class="meta-line">{{ badge('نمونه کم', 'PENDING') }}</span>{% endif %}
