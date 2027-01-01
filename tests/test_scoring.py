@@ -600,6 +600,397 @@ def test_the_legacy_float_aggregation_is_gone():
     assert "QUANT = Decimal(\"0.01\")" in engine
 
 
+# ---------------------------------------------------------------------------
+# Cross-class reports: overview, ranking and class report rows
+# ---------------------------------------------------------------------------
+
+
+def _second_department():
+    department = db.session.query(Departments).filter_by(code="MATH").first()
+    if department is None:
+        department = Departments(
+            name=normalize_label("ریاضی"), code="MATH", is_active=True
+        )
+        db.session.add(department)
+        db.session.commit()
+    return department
+
+
+def _named_professor(code, first, last="آزمون"):
+    professor = _professor(code)
+    professor.first_name = first
+    professor.last_name = last
+    db.session.commit()
+    return professor
+
+
+def _offering_in(professor, semester, *, department_code="COMP", course_code=None, class_code="01"):
+    """An offering whose course belongs to the named department."""
+    if department_code == "MATH":
+        department = _second_department()
+    else:
+        department = db.session.query(Departments).filter_by(code="COMP").first() or _department()
+    code = course_code or f"{department_code}101"
+    course = db.session.query(Courses).filter_by(course_code=code).first()
+    if course is None:
+        course = Courses(
+            department_id=department.id,
+            name=normalize_label(f"درس {code}"),
+            course_code=code,
+            is_active=True,
+        )
+        db.session.add(course)
+        db.session.flush()
+    offering = ClassOfferings(
+        course_id=course.id,
+        professor_id=professor.id,
+        semester_id=semester.id,
+        class_code=class_code,
+        is_active=True,
+    )
+    db.session.add(offering)
+    db.session.commit()
+    return offering
+
+
+def _two_question_class(professor, semester, question_set, submissions, *, state="closed", course_code=None, department_code="COMP", scores=None):
+    """A class in one department with ``submissions`` sheets.
+
+    ``scores`` is one per-question list per sheet; when omitted every sheet
+    answers both questions with the score ``submissions`` would not carry, so
+    callers pass ``scores`` explicitly.
+    """
+    offering = _offering_in(
+        professor,
+        semester,
+        department_code=department_code,
+        course_code=course_code,
+    )
+    evaluation = _evaluation(offering, question_set, state=state)
+    for sheet in scores or []:
+        _submit(evaluation, question_set.id, sheet)
+    return offering, evaluation
+
+
+def test_professor_ranking_ties_share_rank_and_tie_break_by_responses():
+    semester = _semester()
+    question_set = _question_set(questions=2)
+    top_responses = _named_professor("9001", "بهار")
+    top_fewer = _named_professor("9002", "آرش")
+    third = _named_professor("9003", "پریسا")
+
+    # Both top professors average 4.00; the one with more responses comes first
+    # and both share rank 1, so the next distinct score takes rank 3.
+    _two_question_class(
+        top_responses, semester, question_set, 5, course_code="COMP101",
+        scores=[[4, 4]] * 5,
+    )
+    _two_question_class(
+        top_fewer, semester, question_set, 3, course_code="COMP102",
+        scores=[[4, 4]] * 3,
+    )
+    _two_question_class(
+        third, semester, question_set, 3, course_code="COMP103",
+        scores=[[3, 3]] * 3,
+    )
+
+    ranking = scoring.professor_ranking(semester_id=semester.id, now=NOW)
+    assert [row["personnel_code"] for row in ranking] == ["9001", "9002", "9003"]
+    assert [row["rank"] for row in ranking] == [1, 1, 3]
+    assert [row["average"] for row in ranking] == [
+        Decimal("4.00"),
+        Decimal("4.00"),
+        Decimal("3.00"),
+    ]
+    assert all(row["eligible_classes"] == 1 for row in ranking)
+    assert all(row["total_classes"] == 1 for row in ranking)
+    assert [row["eligible_responses"] for row in ranking] == [5, 3, 3]
+    assert all(row["low_sample"] is True for row in ranking)
+
+
+def test_professor_ranking_department_filter_recomputes_the_score():
+    semester = _semester()
+    question_set = _question_set(questions=2)
+    professor = _named_professor("9001", "علی")
+    _two_question_class(
+        professor, semester, question_set, 3, department_code="COMP",
+        course_code="COMP101", scores=[[4, 4]] * 3,
+    )
+    _two_question_class(
+        professor, semester, question_set, 3, department_code="MATH",
+        course_code="MATH101", scores=[[2, 2]] * 3,
+    )
+
+    comp = db.session.query(Departments).filter_by(code="COMP").first()
+    math = db.session.query(Departments).filter_by(code="MATH").first()
+
+    overall = scoring.professor_ranking(semester_id=semester.id, now=NOW)[0]
+    assert overall["average"] == Decimal("3.00")
+    assert overall["eligible_classes"] == 2
+    assert overall["eligible_responses"] == 6
+
+    only_comp = scoring.professor_ranking(
+        semester_id=semester.id, department_id=comp.id, now=NOW
+    )[0]
+    assert only_comp["average"] == Decimal("4.00")
+    assert only_comp["eligible_classes"] == 1
+    assert only_comp["total_classes"] == 1
+
+    only_math = scoring.professor_ranking(
+        semester_id=semester.id, department_id=math.id, now=NOW
+    )[0]
+    assert only_math["average"] == Decimal("2.00")
+    assert only_math["eligible_classes"] == 1
+    assert only_math["low_sample"] is True
+
+
+def test_professor_ranking_rounds_weighted_score_half_up():
+    semester = _semester()
+    question_set = _question_set(questions=2)
+    professor = _named_professor("9001", "علی")
+    # Class averages 2.50 and 2.75 with 4 submissions each:
+    # (2.50×4 + 2.75×4) / 8 = 2.625 → 2.63 half-up.
+    _two_question_class(
+        professor, semester, question_set, 4, course_code="COMP101",
+        scores=[[3, 2]] * 4,
+    )
+    _two_question_class(
+        professor, semester, question_set, 4, course_code="COMP102",
+        scores=[[4, 2], [4, 2], [3, 2], [3, 2]],
+    )
+    row = scoring.professor_ranking(semester_id=semester.id, now=NOW)[0]
+    assert row["average"] == Decimal("2.63")
+    assert row["band_key"] == "good"
+    assert row["eligible_responses"] == 8
+
+
+def test_professor_low_sample_flag_turns_off_at_ten_responses():
+    semester = _semester()
+    question_set = _question_set(questions=2)
+    nine = _named_professor("9001", "نه")
+    ten = _named_professor("9002", "ده")
+    _two_question_class(
+        nine, semester, question_set, 9, course_code="COMP101",
+        scores=[[4, 4]] * 9,
+    )
+    _two_question_class(
+        ten, semester, question_set, 10, course_code="COMP102",
+        scores=[[4, 4]] * 10,
+    )
+    ranking = scoring.professor_ranking(semester_id=semester.id, now=NOW)
+    assert [row["personnel_code"] for row in ranking] == ["9002", "9001"]
+    assert ranking[0]["eligible_responses"] == 10
+    assert ranking[0]["low_sample"] is False
+    assert ranking[1]["eligible_responses"] == 9
+    assert ranking[1]["low_sample"] is True
+
+
+def test_professor_with_only_ineligible_classes_is_unranked_and_last():
+    semester = _semester()
+    question_set = _question_set(questions=2)
+    eligible = _named_professor("9001", "الف")
+    ineligible = _named_professor("9002", "ب")
+    open_prof = _named_professor("9003", "پ")
+    _two_question_class(
+        eligible, semester, question_set, 3, course_code="COMP101",
+        scores=[[4, 4]] * 3,
+    )
+    _two_question_class(
+        ineligible, semester, question_set, 2, course_code="COMP102",
+        scores=[[4, 4]] * 2,
+    )
+    _two_question_class(
+        open_prof, semester, question_set, 3, state="open", course_code="COMP103",
+        scores=[[4, 4]] * 3,
+    )
+    ranking = scoring.professor_ranking(semester_id=semester.id, now=NOW)
+    assert [row["personnel_code"] for row in ranking] == ["9001", "9002", "9003"]
+    assert ranking[0]["rank"] == 1
+    for row in ranking[1:]:
+        assert row["rank"] is None
+        assert row["average"] is None
+        assert row["band_label"] == ""
+        assert row["low_sample"] is False
+        assert row["reason"] == scoring.UNRANKED_REASON
+        assert row["eligible_classes"] == 0
+        assert row["total_classes"] == 1
+    assert ranking[1]["hidden_by_reason"][scoring.REASON_FEW] == 1
+    assert ranking[2]["hidden_by_reason"][scoring.REASON_OPEN] == 1
+
+
+def test_professor_ranking_honours_the_semester_filter():
+    first = _semester(title="نیم‌سال اول ۱۴۰۵-۱۴۰۶")
+    second = _semester(active=False, title="نیم‌سال دوم ۱۴۰۵-۱۴۰۶")
+    question_set = _question_set(questions=2)
+    professor = _named_professor("9001", "علی")
+    _two_question_class(
+        professor, first, question_set, 3, course_code="COMP101",
+        scores=[[2, 2]] * 3,
+    )
+    _two_question_class(
+        professor, second, question_set, 3, course_code="COMP102",
+        scores=[[4, 4]] * 3,
+    )
+    first_ranking = scoring.professor_ranking(semester_id=first.id, now=NOW)
+    second_ranking = scoring.professor_ranking(semester_id=second.id, now=NOW)
+    every = scoring.professor_ranking(semester_id="all", now=NOW)
+    assert first_ranking[0]["average"] == Decimal("2.00")
+    assert second_ranking[0]["average"] == Decimal("4.00")
+    assert every[0]["average"] == Decimal("3.00")
+    assert every[0]["eligible_classes"] == 2
+
+
+def test_semester_overview_aggregates_eligible_classes_and_hidden_reasons():
+    semester = _semester()
+    question_set = _question_set(questions=2)
+    first = _named_professor("9001", "علی")
+    second = _named_professor("9002", "مریم")
+    # Eligible in COMP: 4 submissions of [4, 2] → 3.00, weight 4.
+    offering, eligible = _two_question_class(
+        first, semester, question_set, 4, department_code="COMP",
+        course_code="COMP101", scores=[[4, 2]] * 4,
+    )
+    # Eligible in MATH: 3 submissions of [2, 2] → 2.00, weight 3.
+    _two_question_class(
+        second, semester, question_set, 3, department_code="MATH",
+        course_code="MATH101", scores=[[2, 2]] * 3,
+    )
+    # Hidden: closed with 2 submissions.
+    _two_question_class(
+        second, semester, question_set, 2, course_code="COMP102",
+        scores=[[4, 4]] * 2,
+    )
+    # Hidden: open with 3 submissions.
+    _two_question_class(
+        second, semester, question_set, 3, state="open", course_code="COMP103",
+        scores=[[4, 4]] * 3,
+    )
+    # Hidden: scheduled with no submissions.
+    _two_question_class(
+        second, semester, question_set, 0, state="scheduled", course_code="COMP104",
+    )
+    student = _student("7001")
+    _enroll(offering, student)
+
+    overview = scoring.semester_overview(semester_id=semester.id, now=NOW)
+    # (3.00×4 + 2.00×3) / 7 = 18/7 = 2.571… → 2.57.
+    assert overview["average"] == Decimal("2.57")
+    assert overview["visible"] is True
+    assert overview["eligible_classes"] == 2
+    assert overview["eligible_responses"] == 7
+    assert overview["total_classes"] == 5
+    assert overview["hidden_classes"] == 3
+    assert overview["hidden_by_reason"] == {
+        scoring.REASON_FEW: 1,
+        scoring.REASON_OPEN: 1,
+        scoring.REASON_SCHEDULED: 1,
+    }
+    # The open and scheduled sheets must never leak into the aggregates: only
+    # the seven eligible submissions are in the distribution (14 answers).
+    assert sum(row["count"] for row in overview["distribution"]) == 14
+    assert [row["count"] for row in overview["distribution"]] == [0, 10, 0, 4]
+    # Per-question averages in question order, from eligible classes only:
+    # Q1: [4]×4 and [2]×3 → 22/7 = 3.14; Q2: [2]×4 and [2]×3 → 2.00.
+    assert [row["average"] for row in overview["questions"]] == [
+        Decimal("3.14"),
+        Decimal("2.00"),
+    ]
+    departments = {row["name"]: row for row in overview["departments"]}
+    assert departments[normalize_label("کامپیوتر")]["average"] == Decimal("3.00")
+    assert departments[normalize_label("ریاضی")]["average"] == Decimal("2.00")
+    # Participation covers every evaluated class (all submissions ÷ enrollments).
+    assert overview["submissions_total"] == 12
+    assert overview["enrolled_total"] == 1
+    assert overview["participation_rate"] == 100
+
+    # Filters narrow the calculation, never post-filter it.
+    comp = db.session.query(Departments).filter_by(code="COMP").first()
+    only_comp = scoring.semester_overview(
+        semester_id=semester.id, department_id=comp.id, now=NOW
+    )
+    assert only_comp["average"] == Decimal("3.00")
+    assert only_comp["eligible_classes"] == 1
+    assert only_comp["hidden_by_reason"][scoring.REASON_FEW] == 1
+    assert only_comp["hidden_by_reason"][scoring.REASON_OPEN] == 1
+    assert only_comp["hidden_by_reason"][scoring.REASON_SCHEDULED] == 1
+
+
+def test_semester_overview_is_empty_without_an_eligible_class():
+    semester = _semester()
+    question_set = _question_set(questions=2)
+    professor = _named_professor("9001", "علی")
+    _two_question_class(
+        professor, semester, question_set, 2, course_code="COMP101",
+        scores=[[4, 4]] * 2,
+    )
+    overview = scoring.semester_overview(semester_id=semester.id, now=NOW)
+    assert overview["visible"] is False
+    assert overview["average"] is None
+    assert overview["eligible_classes"] == 0
+    assert overview["eligible_responses"] == 0
+    assert overview["hidden_classes"] == 1
+    assert overview["hidden_by_reason"][scoring.REASON_FEW] == 1
+    assert overview["questions"] == []
+    assert overview["departments"] == []
+    assert [row["count"] for row in overview["distribution"]] == [0, 0, 0, 0]
+
+
+def test_class_report_rows_carry_average_or_hidden_reason():
+    semester = _semester()
+    question_set = _question_set(questions=2)
+    professor = _named_professor("9001", "علی", "رضایی")
+    other = _named_professor("9002", "مریم", "کریمی")
+    _two_question_class(
+        professor, semester, question_set, 3, course_code="COMP101",
+        scores=[[4, 4]] * 3,
+    )
+    _two_question_class(
+        professor, semester, question_set, 2, course_code="COMP102",
+        scores=[[1, 1]] * 2,
+    )
+    _two_question_class(
+        other, semester, question_set, 3, state="open", course_code="COMP103",
+        scores=[[2, 2]] * 3,
+    )
+    rows = scoring.class_report_rows(semester_id=semester.id, now=NOW)
+    assert len(rows) == 3
+    by_code = {row["course_code"]: row for row in rows}
+
+    eligible = by_code["COMP101"]
+    assert eligible["visible"] is True
+    assert eligible["eligibility"] == "eligible"
+    assert eligible["average"] == Decimal("4.00")
+    assert eligible["band_label"] == "عالی"
+    assert eligible["submissions"] == 3
+    assert eligible["hidden_reason"] is None
+    assert eligible["professor_name"] == "علی رضایی"
+    assert eligible["semester_title"] == semester.title
+    assert eligible["state_label"] == "بسته‌شده"
+
+    few = by_code["COMP102"]
+    assert few["visible"] is False
+    assert few["eligibility"] == scoring.REASON_FEW
+    assert few["average"] is None
+    assert few["participation"] is None
+    assert few["hidden_reason"] == scoring.class_result(
+        db.session.get(ClassEvaluations, few["evaluation_id"]), now=NOW
+    )["hidden_reason"]
+    assert few["submissions"] == 2
+
+    running = by_code["COMP103"]
+    assert running["visible"] is False
+    assert running["eligibility"] == scoring.REASON_OPEN
+    assert running["state"] == "OPEN"
+    assert running["hidden_reason"] == scoring.HIDDEN_OPEN
+    assert running["average"] is None
+
+    # The professor filter narrows the scope to one professor's classes.
+    only_other = scoring.class_report_rows(
+        semester_id=semester.id, professor_id=other.id, now=NOW
+    )
+    assert [row["course_code"] for row in only_other] == ["COMP103"]
+
+
 def test_the_admin_results_panel_reads_the_engine_not_its_own_numbers():
     template = (
         APP_ROOT / "templates" / "components" / "evaluation_answers.html"
