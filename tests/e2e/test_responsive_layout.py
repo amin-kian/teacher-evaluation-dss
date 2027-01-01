@@ -51,6 +51,10 @@ LIST_PAGES = (
 # Filled in by the live-server fixture once the demo answers exist: the class
 # result page of professor 9001 that has enough answers to draw its charts.
 PROFESSOR_RESULT_PATH = None
+# The administrator report detail pages of the seeded data.
+REPORT_PROFESSOR_PATH = None
+REPORT_CLASS_PATH = None
+REPORT_HIDDEN_CLASS_PATH = None
 
 
 def list_pages():
@@ -214,6 +218,25 @@ def _add_pending_registration():
     db.session.commit()
 
 
+def _report_paths():
+    """Admin report detail paths: one professor, one visible and one hidden class."""
+    from app.models import ClassEvaluations, Professors
+    from app.services import scoring
+
+    professor = db.session.query(Professors).order_by(Professors.id.asc()).first()
+    visible = hidden = None
+    for evaluation in db.session.query(ClassEvaluations).order_by(ClassEvaluations.id.asc()):
+        detail = scoring.class_result(evaluation)
+        if detail["visible"] and visible is None:
+            visible = f"/admin/reports/classes/{evaluation.id}"
+        if not detail["visible"] and hidden is None:
+            hidden = f"/admin/reports/classes/{evaluation.id}"
+        if visible and hidden:
+            break
+    assert professor is not None
+    return f"/admin/reports/professors/{professor.id}", visible, hidden
+
+
 def _professor_result_path():
     """``/professor/results/<id>`` of a closed 9001 class with enough answers."""
     from app.models import ClassEvaluations, ClassOfferings, Professors
@@ -236,7 +259,7 @@ def _professor_result_path():
 @pytest.fixture(scope="module")
 def live_server(tmp_path_factory):
     """The real app on a throwaway file database, served on a free port."""
-    global PROFESSOR_RESULT_PATH
+    global PROFESSOR_RESULT_PATH, REPORT_PROFESSOR_PATH, REPORT_CLASS_PATH, REPORT_HIDDEN_CLASS_PATH
     database = tmp_path_factory.mktemp("layout") / "layout.sqlite"
     app = create_app(
         {
@@ -255,6 +278,11 @@ def live_server(tmp_path_factory):
         assert result.exit_code == 0, result.output
         _add_pending_registration()
         PROFESSOR_RESULT_PATH = _professor_result_path()
+        (
+            REPORT_PROFESSOR_PATH,
+            REPORT_CLASS_PATH,
+            REPORT_HIDDEN_CLASS_PATH,
+        ) = _report_paths()
     server = make_server("127.0.0.1", 0, app, threaded=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -301,6 +329,18 @@ def role_pages():
                 "/admin/users/new",
                 "/admin/classes/new",
                 "/admin/question-sets/new",
+                "/admin/reports",
+                "/admin/reports/professors",
+                "/admin/reports/classes",
+            ]
+            + [
+                path
+                for path in (
+                    REPORT_PROFESSOR_PATH,
+                    REPORT_CLASS_PATH,
+                    REPORT_HIDDEN_CLASS_PATH,
+                )
+                if path
             ],
         ),
         "professor": (
@@ -1031,3 +1071,182 @@ def test_result_charts_draw_their_data_and_a_row_opens_the_class_page(
     finally:
         context.close()
 
+
+
+# ---------------------------------------------------------------------------
+# Administrator report pages: charts, row links, uniform rows and print view
+# ---------------------------------------------------------------------------
+
+
+def _report_paths_available():
+    return [
+        path
+        for path in (
+            "/admin/reports",
+            "/admin/reports/professors",
+            "/admin/reports/classes",
+            REPORT_PROFESSOR_PATH,
+            REPORT_CLASS_PATH,
+            REPORT_HIDDEN_CLASS_PATH,
+        )
+        if path
+    ]
+
+
+def test_report_charts_draw_on_overview_and_professors(live_server, browser):
+    """The admin overview and ranking charts paint real pixels with the UI font."""
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = sign_in(context, live_server, "admin", "admin123")
+    try:
+        page.goto(f"{live_server}/admin/reports")
+        page.wait_for_timeout(900)
+        charts = page.evaluate(CANVAS_STATE)
+        assert {chart["type"] for chart in charts} == {
+            "doughnut",
+            "departments",
+            "weakest",
+        }, charts
+        for chart in charts:
+            assert chart["hasChart"], f"{chart['type']}: no Chart.js instance"
+            assert chart["rendered"] == "true", chart
+            assert chart["paintedShare"] > 0.02, chart
+            assert chart["font"].startswith("Vazirmatn"), chart
+            assert chart["label"], f"{chart['type']}: no aria-label"
+            assert 180 <= chart["height"] <= 340, chart
+            assert chart["width"] >= 280, chart
+
+        page.goto(f"{live_server}/admin/reports/professors")
+        page.wait_for_timeout(900)
+        ranking = page.evaluate(CANVAS_STATE)
+        assert [chart["type"] for chart in ranking] == ["ranking"], ranking
+        chart = ranking[0]
+        assert chart["hasChart"] and chart["rendered"] == "true", chart
+        assert chart["paintedShare"] > 0.02, chart
+        assert chart["font"].startswith("Vazirmatn"), chart
+        assert chart["label"], "ranking: no aria-label"
+        assert 180 <= chart["height"] <= 340, chart
+    finally:
+        context.close()
+
+
+def test_report_rows_open_their_detail_and_hover_paints_one_container(
+    live_server, browser
+):
+    """A click on a report row opens its detail page; the row is one container."""
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = sign_in(context, live_server, "admin", "admin123")
+    try:
+        for path, prefix in (
+            ("/admin/reports/professors", "/admin/reports/professors/"),
+            ("/admin/reports/classes", "/admin/reports/classes/"),
+        ):
+            page.goto(f"{live_server}{path}")
+            page.wait_for_timeout(200)
+            row = page.locator(".table-wrap tbody tr:has(a.row-link)").first
+            href = row.locator("a.row-link").first.get_attribute("href")
+            assert href and href.startswith(prefix), (path, href)
+            row.scroll_into_view_if_needed()
+            page.wait_for_timeout(150)
+            meta = row.locator('td[data-mobile="subtitle"], td[data-mobile="meta"]').first.bounding_box()
+            page.mouse.click(meta["x"] + meta["width"] / 2, meta["y"] + meta["height"] / 2)
+            page.wait_for_url(lambda url: url.endswith(href), timeout=10000)
+            assert prefix in page.url
+
+        # Uniformity at 360px and 1280px: cells stay transparent, the row itself
+        # carries the hover tint (background-image) in both default and hover.
+        probe = """() => {
+          const row = document.querySelector('.table-wrap tbody tr:has(a.row-link)');
+          if (!row) return null;
+          const cells = Array.from(row.querySelectorAll('td'));
+          const offenders = Array.from(row.querySelectorAll('*'))
+            .filter((el) => !el.matches('.badge, .button, button, .row-link'))
+            .map((el) => getComputedStyle(el).backgroundColor)
+            .filter((c) => c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent');
+          return {
+            image: getComputedStyle(row).backgroundImage,
+            cells: cells.map((td) => getComputedStyle(td).backgroundColor),
+            offenders,
+          };
+        }"""
+        for path in ("/admin/reports/professors", "/admin/reports/classes"):
+            for width in (360, 1280):
+                page.set_viewport_size({"width": width, "height": 900})
+                page.goto(f"{live_server}{path}")
+                page.wait_for_timeout(150)
+                default = page.evaluate(probe)
+                assert default, (path, width)
+                assert default["image"] == "none", (path, width, default)
+                assert all(c in ("rgba(0, 0, 0, 0)", "transparent") for c in default["cells"])
+                assert default["offenders"] == [], (path, width, default)
+                row = page.locator(".table-wrap tbody tr:has(a.row-link)").first
+                row.scroll_into_view_if_needed()
+                page.wait_for_timeout(120)
+                box = row.bounding_box()
+                page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                page.wait_for_timeout(220)
+                hovered = page.evaluate(probe)
+                assert hovered["image"] != "none", (path, width, hovered)
+                assert all(
+                    c in ("rgba(0, 0, 0, 0)", "transparent") for c in hovered["cells"]
+                )
+                assert hovered["offenders"] == [], (path, width, hovered)
+    finally:
+        context.close()
+
+
+def test_report_print_view_hides_chrome_and_keeps_charts(live_server, browser):
+    """Print emulation hides the sidebar, top bar and buttons; charts stay."""
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = sign_in(context, live_server, "admin", "admin123")
+    probe = """() => {
+      const display = (selector) => {
+        const el = document.querySelector(selector);
+        return el ? getComputedStyle(el).display : 'missing';
+      };
+      const visibleButtons = Array.from(
+        document.querySelectorAll('button, a.button')
+      ).filter((el) => {
+        const s = getComputedStyle(el);
+        const box = el.getBoundingClientRect();
+        return s.display !== 'none' && s.visibility !== 'hidden' && box.width > 0 && box.height > 0;
+      }).length;
+      const canvases = Array.from(document.querySelectorAll('canvas[data-chart]')).map((c) => {
+        const s = getComputedStyle(c);
+        const box = c.getBoundingClientRect();
+        return { display: s.display, width: Math.round(box.width), height: Math.round(box.height) };
+      });
+      return {
+        sidebar: display('.sidebar'),
+        appBar: display('.app-bar'),
+        filters: display('.filters'),
+        actions: display('.page-header-actions'),
+        printFilters: display('.print-filters'),
+        visibleButtons,
+        canvases,
+      };
+    }"""
+    try:
+        for path in _report_paths_available():
+            page.goto(f"{live_server}{path}")
+            page.wait_for_timeout(700)
+            page.emulate_media(media="print")
+            page.wait_for_timeout(120)
+            state = page.evaluate(probe)
+            where = f"{path} (print)"
+            if state["sidebar"] != "missing":
+                assert state["sidebar"] == "none", (where, state["sidebar"])
+            assert state["appBar"] == "none", (where, state["appBar"])
+            if state["filters"] != "missing":
+                assert state["filters"] == "none", (where, state["filters"])
+            if state["actions"] != "missing":
+                assert state["actions"] == "none", (where, state["actions"])
+            assert state["printFilters"] == "block", (where, state["printFilters"])
+            assert state["visibleButtons"] == 0, (where, state["visibleButtons"])
+            for canvas in state["canvases"]:
+                assert canvas["display"] != "none", (where, canvas)
+                assert canvas["width"] > 100 and canvas["height"] > 100, (where, canvas)
+            if path in ("/admin/reports", "/admin/reports/professors", REPORT_CLASS_PATH):
+                assert state["canvases"], where
+            page.emulate_media(media="screen")
+    finally:
+        context.close()

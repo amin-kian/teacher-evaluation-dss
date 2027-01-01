@@ -258,7 +258,7 @@ def _ranking_chart(rows):
     """Top 15 weighted scores; labels are rank numbers, names live in the tooltip."""
     top = sorted(
         (row for row in rows if row["average"] is not None),
-        key=lambda row: (row["rank"], row["name"]),
+        key=lambda row: (row["rank"], -row["eligible_responses"], row["name"]),
     )[:15]
     if not top:
         return None
