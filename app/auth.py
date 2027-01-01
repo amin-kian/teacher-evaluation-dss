@@ -2,6 +2,7 @@ from functools import wraps
 
 from flask import (
     Blueprint,
+    current_app,
     flash,
     g,
     redirect,
@@ -15,6 +16,7 @@ from sqlalchemy import func
 
 from app.extensions import db
 from app.models import Professors, Students, Users
+from app.services.login_throttle import BLOCKED_MESSAGE
 from app.services.text import normalize_search
 from app.services.users import DuplicateUserCode, UserServiceError, create_user
 from app.services.validation import validate_code
@@ -72,6 +74,12 @@ def login():
     field_errors = {}
     if request.method == "POST":
         raw_username = request.form.get("code", "")
+        throttle_key = raw_username.strip().lower()
+        client_ip = request.remote_addr or "unknown"
+        throttle = current_app.extensions["login_throttle"]
+        if throttle.is_blocked(throttle_key, client_ip):
+            flash(BLOCKED_MESSAGE, "error")
+            return render_template("login.html", username=raw_username)
         if raw_username == "admin":
             username = "admin"
         else:
@@ -89,15 +97,21 @@ def login():
         )
         # Credentials are checked before the account status is revealed.
         if user is None or not check_password_hash(user.password_hash, password):
+            throttle.record_failure(throttle_key, client_ip)
             error = "نام کاربری یا گذرواژه نادرست است."
         elif user.status == "PENDING":
+            throttle.record_failure(throttle_key, client_ip)
             error = "حساب شما هنوز توسط مدیر تایید نشده است."
         elif user.status == "REJECTED":
+            throttle.record_failure(throttle_key, client_ip)
             error = "ثبت‌نام شما رد شده است. با مدیر تماس بگیرید."
         elif user.status == "DISABLED":
+            throttle.record_failure(throttle_key, client_ip)
             error = "حساب شما غیرفعال شده است."
         else:
+            throttle.reset(throttle_key, client_ip)
             session.clear()
+            session.permanent = True
             session["user_id"] = user.id
             session["role"] = user.role
             return redirect(url_for(dashboard_endpoint(user.role)))

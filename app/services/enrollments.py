@@ -1,5 +1,4 @@
 import re
-from datetime import datetime
 
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -17,6 +16,7 @@ from app.models import (
 from app.services.errors import ServiceError
 from app.services.validation import validate_code
 from app.utils.search import build_search_filters, normalize_text
+from app.utils.time import utcnow_naive
 
 
 ACTIVE = "ACTIVE"
@@ -86,14 +86,14 @@ def add_student(*, class_offering_id, student_id):
             raise ServiceError(DUPLICATE_ENROLLMENT, field="student_id")
         enrollment.status = ACTIVE
         if enrollment.enrolled_at is None:
-            enrollment.enrolled_at = datetime.utcnow()
+            enrollment.enrolled_at = utcnow_naive()
         outcome = "reactivated"
     else:
         enrollment = Enrollments(
             student_id=student.id,
             class_offering_id=offering.id,
             status=ACTIVE,
-            enrolled_at=datetime.utcnow(),
+            enrolled_at=utcnow_naive(),
         )
         db.session.add(enrollment)
     try:
@@ -169,14 +169,14 @@ def bulk_add_students(*, class_offering_id, raw_text):
                     continue
                 enrollment.status = ACTIVE
                 if enrollment.enrolled_at is None:
-                    enrollment.enrolled_at = datetime.utcnow()
+                    enrollment.enrolled_at = utcnow_naive()
                 summary["added"] += 1
                 continue
             new_enrollment = Enrollments(
                 student_id=student.id,
                 class_offering_id=offering.id,
                 status=ACTIVE,
-                enrolled_at=datetime.utcnow(),
+                enrolled_at=utcnow_naive(),
             )
             db.session.add(new_enrollment)
             existing[student.id] = new_enrollment

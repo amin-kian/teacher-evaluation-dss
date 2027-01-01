@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -7,6 +6,7 @@ from werkzeug.security import generate_password_hash
 from app.extensions import db
 from app.models import Professors, Students, Users
 from app.utils.search import build_search_filters, normalize_search, search_tokens
+from app.utils.time import utcnow_naive
 from app.services.validation import validate_code, validate_name, validate_password
 
 
@@ -61,7 +61,7 @@ def create_user(*, role, code, password, first_name, last_name, status="ACTIVE")
             password_hash=generate_password_hash(password),
             role=role,
             status=status,
-            registered_at=datetime.now(UTC).replace(tzinfo=None),
+            registered_at=utcnow_naive(),
         )
         db.session.add(user)
         db.session.flush()

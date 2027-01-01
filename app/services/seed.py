@@ -1,6 +1,7 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 import random
 
+from flask import current_app
 from sqlalchemy import func
 
 from app.extensions import db
@@ -28,7 +29,7 @@ from app.services.errors import ServiceError
 from app.services.semesters import create_semester_from_jalali, set_semester_active
 from app.services.users import DuplicateUserCode, create_user
 from app.utils.search import normalize_label
-from app.utils.times import utc_now_naive
+from app.utils.time import utcnow_naive
 
 
 DEMO_PASSWORD = "Demo@1234"
@@ -304,7 +305,7 @@ def _ensure_demo_submissions(evaluation, question_set):
         question_set,
         columns=columns,
         size=target,
-        moment=utc_now_naive(),
+        moment=utcnow_naive(),
     )
 
 
@@ -315,7 +316,7 @@ def _ensure_demo_evaluation(offering, question_set, *, with_submissions=True):
         .filter_by(class_offering_id=offering.id)
         .first()
     )
-    moment = utc_now_naive()
+    moment = utcnow_naive()
     if evaluation is None:
         evaluation = evaluation_service.create_evaluation(
             class_offering_id=offering.id,
@@ -346,7 +347,7 @@ def _ensure_state_evaluation(offering, question_set, *, opens_in_days, closes_in
         .filter_by(class_offering_id=offering.id)
         .first()
     )
-    moment = utc_now_naive()
+    moment = utcnow_naive()
     opens_at = moment + timedelta(days=opens_in_days)
     closes_at = moment + timedelta(days=closes_in_days)
     if evaluation is None:
@@ -426,7 +427,7 @@ def _ensure_dropped_enrollment(offering, student):
                 student_id=student.id,
                 class_offering_id=offering.id,
                 status="DROPPED",
-                enrolled_at=datetime.utcnow(),
+                enrolled_at=utcnow_naive(),
             )
         )
         db.session.commit()
@@ -581,7 +582,7 @@ def _ensure_answer_class(professor, course, semester, class_code, student_list, 
                 student_id=student.id,
                 class_offering_id=offering.id,
                 status="ACTIVE",
-                enrolled_at=datetime.utcnow(),
+                enrolled_at=utcnow_naive(),
             )
         )
         existing.add(student.id)
@@ -618,7 +619,7 @@ def _position_answer_evaluation(offering, question_set, state, moment):
 
 def _ensure_demo_answers(professors, courses, semester, question_set, student_list):
     """The ``--with-answers`` dataset: closed, thin, open and past classes."""
-    moment = utc_now_naive()
+    moment = utcnow_naive()
     past = _ensure_past_semester()
     summary = []
     for professor_code, course_code, class_code, scope, state, size in DEMO_ANSWER_CLASSES:
@@ -726,7 +727,7 @@ def seed_demo_data(*, with_answers=False):
                     student_id=student.id,
                     class_offering_id=offering.id,
                     status="ACTIVE",
-                    enrolled_at=datetime.utcnow(),
+                    enrolled_at=utcnow_naive(),
                 )
             )
             changed = True
@@ -765,7 +766,7 @@ def seed_demo_data(*, with_answers=False):
         )
     for code, first_name, last_name in DEMO_STUDENTS:
         logins.append(f"Student: {code} / {DEMO_PASSWORD} — {first_name} {last_name}")
-    logins.append("Admin: admin / admin123")
+    logins.append(f"Admin: admin / {current_app.config['ADMIN_PASSWORD']}" if current_app.config.get("TESTING") or current_app.config.get("DEBUG") else "Admin: admin (password from ADMIN_PASSWORD)")
     decision_run = _ensure_demo_decision_run(semester) if with_answers else None
     return {
         "professors": len(DEMO_PROFESSORS),
@@ -806,9 +807,12 @@ def _ensure_demo_decision_run(semester):
         return existing
     admin = db.session.query(Users).filter_by(username="admin").first()
     if admin is None:
+        admin_password = current_app.config.get("ADMIN_PASSWORD")
+        if admin_password is None:
+            raise ServiceError("ADMIN_PASSWORD is required to create the administrator.")
         admin = Users(
             username="admin",
-            password_hash=generate_password_hash("admin123"),
+            password_hash=generate_password_hash(admin_password),
             role="ADMIN",
             status="ACTIVE",
         )

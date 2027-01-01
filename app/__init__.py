@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 
 import click
 from flask import Flask, g, render_template, request, session
@@ -6,6 +7,14 @@ from flask_wtf.csrf import CSRFError
 from werkzeug.security import generate_password_hash
 
 from app.extensions import csrf, db
+
+
+DEV_SECRET_KEY = "development-only-change-me"
+DEV_ADMIN_PASSWORD = "admin123"
+
+
+def _env_flag(name):
+    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def create_app(config_object=None):
@@ -17,11 +26,68 @@ def create_app(config_object=None):
         else:
             app.config.from_object(config_object)
 
+    environment = (
+        os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "development"
+    ).strip().lower()
+    production = environment == "production"
+
+    # Resolve secrets from the runtime environment so changes after import work.
+    env_secret = os.environ.get("SECRET_KEY", "").strip()
+    env_admin_password = os.environ.get("ADMIN_PASSWORD", "").strip()
+    if not app.config.get("SECRET_KEY"):
+        app.config["SECRET_KEY"] = env_secret
+    if not app.config.get("ADMIN_PASSWORD"):
+        app.config["ADMIN_PASSWORD"] = env_admin_password
+
+    if production:
+        secret = app.config.get("SECRET_KEY")
+        if not secret or secret == DEV_SECRET_KEY:
+            raise RuntimeError(
+                "SECRET_KEY is required when APP_ENV/FLASK_ENV=production; "
+                "set it in the environment or .env."
+            )
+    else:
+        if not app.config.get("SECRET_KEY"):
+            if app.config.get("TESTING"):
+                app.config["SECRET_KEY"] = "testing-secret-key"
+            else:
+                app.config["SECRET_KEY"] = DEV_SECRET_KEY
+                app.logger.warning(
+                    "SECRET_KEY is not set; using the insecure fixed development "
+                    "fallback. Set SECRET_KEY in the environment (see .env.example)."
+                )
+        if not app.config.get("ADMIN_PASSWORD"):
+            app.config["ADMIN_PASSWORD"] = DEV_ADMIN_PASSWORD if not app.config.get(
+                "TESTING"
+            ) else "admin123"
+
+    # DEBUG is off unless explicitly enabled, and never in production.
+    app.config["DEBUG"] = _env_flag("FLASK_DEBUG") and not production
+
+    # Session cookie hardening: HttpOnly, SameSite=Lax, Secure in production,
+    # 8-hour lifetime (login marks the session permanent).
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_SECURE"] = production
+    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
+
     if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite:///"):
         os.makedirs(app.instance_path, exist_ok=True)
 
     db.init_app(app)
     csrf.init_app(app)
+
+    from app.services.login_throttle import LoginThrottle
+
+    app.extensions["login_throttle"] = LoginThrottle()
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        response.headers.setdefault("Content-Security-Policy", "default-src 'self'")
+        return response
 
     # Import models before create_all is called, so all tables are registered.
     from app import models  # noqa: F401
@@ -135,11 +201,16 @@ def create_app(config_object=None):
         from app.models import Users
 
         admin = db.session.query(Users).filter_by(username="admin").first()
+        admin_password = app.config.get("ADMIN_PASSWORD")
+        if admin_password is None:
+            raise click.ClickException(
+                "ADMIN_PASSWORD is required to create the administrator in production."
+            )
         if admin is None:
             db.session.add(
                 Users(
                     username="admin",
-                    password_hash=generate_password_hash("admin123"),
+                    password_hash=generate_password_hash(admin_password),
                     role="ADMIN",
                     status="ACTIVE",
                 )
@@ -152,7 +223,13 @@ def create_app(config_object=None):
             f"Default decision rules: {rules['created']} created, "
             f"{rules['skipped']} already existed."
         )
-        click.echo("Database initialized. Default administrator: admin / admin123")
+        if admin_password == DEV_ADMIN_PASSWORD:
+            click.echo("Database initialized. Default administrator: admin / admin123")
+        else:
+            click.echo(
+                "Database initialized. Default administrator: admin "
+                "(password from ADMIN_PASSWORD)"
+            )
 
     @app.cli.command("seed-rules")
     def seed_rules_command():

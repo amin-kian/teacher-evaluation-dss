@@ -11,6 +11,8 @@ from zoneinfo import ZoneInfo
 
 import jdatetime
 
+from app.utils.time import utcnow
+
 
 TEHRAN = ZoneInfo("Asia/Tehran")
 UTC = timezone.utc
@@ -20,8 +22,8 @@ MINUTES = tuple(range(0, 60, 5))
 
 
 def utc_now():
-    """Current time as a timezone-aware UTC datetime."""
-    return datetime.now(UTC)
+    """Current time as a timezone-aware UTC datetime (delegates to utils.time)."""
+    return utcnow()
 
 
 def utc_now_naive():

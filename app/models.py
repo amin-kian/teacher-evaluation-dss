@@ -1,10 +1,10 @@
-from datetime import datetime
 from uuid import uuid4
 
 from sqlalchemy import CheckConstraint, UniqueConstraint, event
 
 from app.extensions import db
-from app.utils.times import to_tehran, utc_now, utc_now_naive
+from app.utils.time import utcnow, utcnow_naive
+from app.utils.times import to_tehran
 
 
 class Users(db.Model):
@@ -24,7 +24,7 @@ class Users(db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(20), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="PENDING")
-    registered_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    registered_at = db.Column(db.DateTime, nullable=False, default=utcnow_naive)
 
 
 class Students(db.Model):
@@ -111,7 +111,7 @@ class Enrollments(db.Model):
         db.Integer, db.ForeignKey("class_offerings.id"), nullable=False
     )
     status = db.Column(db.String(30), nullable=False)
-    enrolled_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    enrolled_at = db.Column(db.DateTime, nullable=False, default=utcnow_naive)
 
 
 class QuestionSets(db.Model):
@@ -130,9 +130,9 @@ class QuestionSets(db.Model):
     description = db.Column(db.String(500), nullable=False, default="")
     status = db.Column(db.String(20), nullable=False, default="DRAFT")
     published_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow_naive)
     updated_at = db.Column(
-        db.DateTime, nullable=False, default=utc_now_naive, onupdate=utc_now_naive
+        db.DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive
     )
     search_key = db.Column(db.String(400), nullable=False, default="", index=True)
 
@@ -175,9 +175,9 @@ class ClassEvaluations(db.Model):
     opens_at = db.Column(db.DateTime, nullable=False)
     closes_at = db.Column(db.DateTime, nullable=False)
     status = db.Column(db.String(20), nullable=False, default="OPEN")
-    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow_naive)
     updated_at = db.Column(
-        db.DateTime, nullable=False, default=utc_now_naive, onupdate=utc_now_naive
+        db.DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive
     )
 
 
@@ -218,7 +218,7 @@ class EvaluationSubmissions(db.Model):
     # always passes it explicitly, the default keeps the column honest for any
     # other caller instead of storing the server-local date.
     submitted_on = db.Column(
-        db.Date, nullable=False, default=lambda: to_tehran(utc_now()).date()
+        db.Date, nullable=False, default=lambda: to_tehran(utcnow()).date()
     )
 
 
@@ -294,9 +294,9 @@ class DecisionRule(db.Model):
     recommendation_text = db.Column(db.String(500), nullable=False)
     priority = db.Column(db.Integer, nullable=False)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow_naive)
     updated_at = db.Column(
-        db.DateTime, nullable=False, default=utc_now_naive, onupdate=utc_now_naive
+        db.DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive
     )
 
 
@@ -310,7 +310,7 @@ class DecisionRun(db.Model):
     created_by_admin_id = db.Column(
         db.Integer, db.ForeignKey("users.id"), nullable=False
     )
-    created_at = db.Column(db.DateTime, nullable=False, default=utc_now_naive)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow_naive)
     counts = db.Column(db.JSON, nullable=False, default=dict)
 
 
