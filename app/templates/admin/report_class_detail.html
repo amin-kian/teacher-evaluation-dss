@@ -8,6 +8,7 @@
 <button type="button" class="button button-secondary" data-print>چاپ گزارش</button>
 {% endcall %}
 {{ applied_filters(print_filters) }}
+{% include 'components/latest_decision_card.html' %}
 {% include 'components/class_result_body.html' %}
 </div>
 {% endblock %}

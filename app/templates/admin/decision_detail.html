@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/badge.html' import badge %}
+{% block title %}پیشنهاد {{ subject_label }}{% endblock %}
+{% block content %}
+{{ page_header(subject_label, 'پیشنهاد تصمیم‌یار برای بازبینی مدیر؛ سامانه فقط پیشنهاد می‌دهد و هیچ تغییری خودکار روی استاد، کلاس یا ارزشیابی اعمال نمی‌شود.', back_url=back_target()) }}
+<p class="muted" data-log-meta>نوع مورد: {{ subject_type_label }} · اجرای <bdi class="ltr" dir="ltr">{{ run.created_at|tehran }}</bdi>{% if semester %} · <span dir="auto">{{ semester.title }}</span>{% endif %}</p>
+
+<div class="result-stack">
+<section class="card decision-summary" data-decision-summary>
+  <div class="badge-line">{{ badge(level_label, level_badge) }} {{ badge(review_label, review_badge) }}</div>
+  <h2>پیشنهاد اصلی</h2>
+  <p class="decision-primary" data-primary-recommendation>{{ log.primary_recommendation }}</p>
+  <p><a class="button button-secondary" href="{% if log.subject_type == 'PROFESSOR' %}{{ url_for('reports.professor_detail', professor_id=log.professor_id) }}{% else %}{{ url_for('reports.class_detail', evaluation_id=log.class_evaluation_id) }}{% endif %}" data-report-link>{{ report_label }}</a></p>
+</section>
+
+<section class="card" data-why-section>
+  <h2>چرا این پیشنهاد؟</h2>
+  <p data-explanation>{{ log.explanation }}</p>
+  {% if is_insufficient %}
+  <p class="muted" data-insufficient-note>برای این استاد به دلیل کم‌بودن نمونه هیچ قانونی بررسی نشد؛ ابتدا باید پاسخ‌های واجد شرایط بیشتری ثبت شود.</p>
+  {% elif matched_rules %}
+  <h3>قوانین مطابق (به ترتیب اولویت)</h3>
+  <ol class="matched-rules">
+    {% for entry in matched_rules %}
+    <li data-matched-rule="{{ entry.rule_id }}">
+      <div class="matched-rule-head"><strong dir="auto">{{ entry.name }}</strong> {{ badge(entry.level_label, entry.level_badge) }}{% if loop.first %} <span class="badge badge-info">پیشنهاد اصلی</span>{% endif %}</div>
+      <p class="meta-line">شرط: {{ entry.condition_text }}</p>
+      <p class="meta-line" dir="auto">{{ entry.recommendation_text }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="muted" data-no-match-note>هیچ قانون فعالی با داده‌های این مورد مطابقت نداشت.</p>
+  {% endif %}
+</section>
+
+<section class="card" data-metrics-snapshot>
+  <h2>عکس فوری شاخص‌ها</h2>
+  <div class="table-wrap"><table data-pattern="list">
+  <colgroup><col><col></colgroup>
+  <thead><tr><th>شاخص</th><th>مقدار</th></tr></thead><tbody>
+  {% for row in metrics_rows %}
+  <tr>
+    <td data-mobile="title" data-label="شاخص">{{ row.label }}</td>
+    <td data-mobile="meta" data-label="مقدار"><bdi class="ltr" dir="ltr" data-metric-value="{{ row.key }}">{{ row.value_text }}</bdi>{% if not row.is_null %} <span class="muted">{{ row.unit }}</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  <p class="muted">این مقادیر عکس فوری زمان اجرا هستند و با ویرایش قوانین یا داده‌های بعدی تغییر نمی‌کنند.</p>
+</section>
+
+<section class="card" data-review-section>
+  <h2>بازبینی مدیر</h2>
+  {% if log.reviewed_at and reviewer_name %}
+  <p class="meta-line" data-review-meta>بررسی‌شده توسط {{ reviewer_name }} در <bdi class="ltr" dir="ltr">{{ log.reviewed_at|tehran }}</bdi></p>
+  {% endif %}
+  {% if log.review_note %}<p class="meta-line">یادداشت: <span data-review-note dir="auto">{{ log.review_note }}</span></p>{% endif %}
+  <form method="post" action="{{ url_for('decisions.log_review', log_id=log.id) }}" class="form-grid" data-submit-guard>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ url_for('decisions.log_detail', log_id=log.id, next=next_url) if next_url else url_for('decisions.log_detail', log_id=log.id) }}">
+    <fieldset class="date-fieldset">
+      <legend>نتیجهٔ بررسی</legend>
+      <div class="radio-group">
+        {% for value, label in review_options %}<label><input type="radio" name="review_status" value="{{ value }}" {% if log.review_status == value %}checked{% endif %} required> {{ label }}</label>{% endfor %}
+      </div>
+    </fieldset>
+    <div class="field">
+      <label for="review_note">یادداشت بررسی (اختیاری)</label>
+      <textarea id="review_note" name="review_note" maxlength="500" data-char-input aria-describedby="review_note-help">{{ log.review_note or '' }}</textarea>
+      <small class="help-text" id="review_note-help">حداکثر 500 نویسه؛ شمارنده: <bdi class="ltr" dir="ltr" data-char-count>{{ (log.review_note or '')|length }} / 500</bdi></small>
+    </div>
+    <div class="actions"><button class="button button-primary" type="submit">ذخیرهٔ بررسی</button></div>
+  </form>
+</section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/decisions.js') }}" defer></script>
+{% endblock %}

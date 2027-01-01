@@ -1,8 +1,50 @@
 {% extends 'base.html' %}
 {% from 'components/page_header.html' import page_header %}
-{% from 'components/empty_state.html' import empty_state %}
 {% block title %}پیشنهادها{% endblock %}
 {% block content %}
-{{ page_header('پیشنهادها', 'پیشنهادهای تصمیم‌یار برای بازبینی مدیر. سامانه فقط پیشنهاد می‌دهد؛ هیچ تغییری خودکار روی استاد، کلاس یا ارزشیابی اعمال نمی‌شود.') }}
-{{ empty_state('هنوز پیشنهادی ثبت نشده است', 'پس از اجرای تحلیل در نیم‌سال، پیشنهادها این‌جا نمایش داده می‌شوند.') }}
+{% call page_header('پیشنهادها', 'پیشنهادهای تصمیم‌یار برای بازبینی مدیر. سامانه فقط پیشنهاد می‌دهد؛ هیچ تغییری خودکار روی استاد، کلاس یا ارزشیابی اعمال نمی‌شود.') %}
+<form method="post" action="{{ url_for('decisions.run') }}" class="inline-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="semester" value="{{ semester_id }}">
+  <input type="hidden" name="next" value="{{ run_next_url }}">
+  <button class="button button-primary" type="submit" data-run-button data-confirm="یک اجرای جدید با داده‌های فعلی ثبت می‌شود؛ اجراهای قبلی تغییر نمی‌کنند" {% if not can_run %}disabled aria-describedby="run-disabled-reason"{% endif %}>تحلیل و ثبت پیشنهادها</button>
+</form>
+{% endcall %}
+{% if not can_run %}<p class="alert alert-info" id="run-disabled-reason" data-run-disabled-reason>{{ run_disabled_reason }}</p>{% endif %}
+<div data-live-list>
+<form id="decision-filter-form" class="filters card" method="get" action="{{ url_for('decisions.index') }}" data-live-form>
+  <div class="field search-field">
+    <label for="q">جست‌وجوی نام استاد یا درس</label>
+    <input id="q" type="search" name="q" value="{{ query }}" placeholder="نام استاد یا نام درس" data-live-search autocomplete="off">
+  </div>
+  <div class="field">
+    <label for="semester">نیم‌سال</label>
+    <select id="semester" name="semester">
+      {% if not semesters %}<option value="">نیم‌سال فعالی نیست</option>{% endif %}
+      {% for item in semesters %}<option dir="auto" value="{{ item.id }}" {% if (semester_id|string) == (item.id|string) %}selected{% endif %}>{{ item.title }}{% if item.is_active %} (فعال){% endif %}</option>{% endfor %}
+    </select>
+  </div>
+  <fieldset class="segmented-field">
+    <legend>نوع مورد</legend>
+    <div class="segmented" role="radiogroup" aria-label="نوع مورد">
+      {% for value, label in subject_options %}<label><input type="radio" name="subject_type" value="{{ value }}" {% if subject_filter == value %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
+    </div>
+  </fieldset>
+  <div class="field">
+    <label for="level">سطح</label>
+    <select id="level" name="level">{% for value, label in level_options %}<option value="{{ value }}" {% if level_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  </div>
+  <div class="field">
+    <label for="review_status">وضعیت بررسی</label>
+    <select id="review_status" name="review_status">{% for value, label in review_options %}<option value="{{ value }}" {% if review_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  </div>
+  <a class="button button-secondary live-clear" href="{{ url_for('decisions.index') }}" data-live-clear {% if not is_filtered %}hidden{% endif %}>پاک کردن فیلترها</a>
+</form>
+<div class="live-progress" data-live-progress aria-hidden="true"></div>
+<div class="visually-hidden" data-live-announcer aria-live="polite" aria-atomic="true"></div>
+<div class="live-results" data-live-results>{% include 'components/decision_log_results.html' %}</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/decisions.js') }}" defer></script>
 {% endblock %}

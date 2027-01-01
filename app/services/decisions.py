@@ -1107,32 +1107,243 @@ def run_summary(run):
     }
 
 
+def _professor_names(professor_ids):
+    if not professor_ids:
+        return {}
+    rows = (
+        db.session.query(Professors.id, Professors.first_name, Professors.last_name)
+        .filter(Professors.id.in_(list(professor_ids)))
+        .all()
+    )
+    return {row.id: f"{row.first_name} {row.last_name}" for row in rows}
+
+
+def _class_labels(evaluation_ids):
+    """``{evaluation_id: 'course · گروه group · professor'}`` for report labels."""
+    if not evaluation_ids:
+        return {}
+    from app.models import ClassOfferings, Courses
+
+    rows = (
+        db.session.query(
+            ClassEvaluations.id,
+            Courses.name,
+            ClassOfferings.class_code,
+            Professors.first_name,
+            Professors.last_name,
+        )
+        .join(ClassOfferings, ClassEvaluations.class_offering_id == ClassOfferings.id)
+        .join(Courses, ClassOfferings.course_id == Courses.id)
+        .join(Professors, ClassOfferings.professor_id == Professors.id)
+        .filter(ClassEvaluations.id.in_(list(evaluation_ids)))
+        .all()
+    )
+    return {
+        row[0]: f"{row[1]} · گروه {row[2]} · {row[3]} {row[4]}"
+        for row in rows
+    }
+
+
+def _subject_labels(logs):
+    professors = _professor_names(
+        {log.professor_id for log in logs if log.subject_type == SCOPE_PROFESSOR}
+    )
+    classes = _class_labels(
+        {
+            log.class_evaluation_id
+            for log in logs
+            if log.subject_type == SCOPE_CLASS
+        }
+    )
+    labels = {}
+    for log in logs:
+        if log.subject_type == SCOPE_PROFESSOR:
+            labels[log.id] = professors.get(log.professor_id, "—")
+        else:
+            labels[log.id] = classes.get(log.class_evaluation_id, "—")
+    return labels
+
+
 def log_subject_label(log):
     """Display name of a log's subject: professor name or «course · group · professor»."""
+    return _subject_labels([log]).get(log.id, "—")
+
+
+def log_rows(run, *, subject="", level="", status="", query=""):
+    """Rows of one run's logs, filtered live and sorted by level then name.
+
+    Order: CRITICAL, ATTENTION, INSUFFICIENT_DATA, NORMAL, EXCELLENT, then
+    subject name. Search normalizes Persian/Arabic letters and digits and
+    matches the professor or course name in the subject label.
+    """
+    subject = (subject or "").strip().upper()
+    level = (level or "").strip().upper()
+    status = (status or "").strip().upper()
+    tokens = [token for token in normalize_search(query).split(" ") if token]
+    logs = (
+        db.session.query(RecommendationLog)
+        .filter(RecommendationLog.run_id == run.id)
+        .all()
+    )
+    labels = _subject_labels(logs)
+    rows = []
+    for log in logs:
+        if subject in SCOPES and log.subject_type != subject:
+            continue
+        if level in LOG_LEVELS and log.level != level:
+            continue
+        if status in REVIEW_STATUSES and log.review_status != status:
+            continue
+        label = labels.get(log.id, "—")
+        if tokens:
+            haystack = normalize_search(label)
+            if not all(token in haystack for token in tokens):
+                continue
+        rows.append(
+            {
+                "id": log.id,
+                "subject_type": log.subject_type,
+                "subject_label": label,
+                "primary_recommendation": log.primary_recommendation,
+                "level": log.level,
+                "level_label": LEVEL_LABELS.get(log.level, log.level),
+                "level_badge": LEVEL_BADGES.get(log.level, "info"),
+                "review_status": log.review_status,
+                "review_label": REVIEW_LABELS.get(
+                    log.review_status, log.review_status
+                ),
+                "review_badge": REVIEW_BADGES.get(log.review_status, "info"),
+            }
+        )
+    rows.sort(
+        key=lambda row: (
+            LEVEL_ORDER.get(row["level"], len(LEVEL_ORDER)),
+            row["subject_label"],
+            row["id"],
+        )
+    )
+    return rows
+
+
+def log_detail_context(log):
+    """Everything the recommendation detail page shows, from the snapshot only."""
+    scope = log.subject_type
+    snapshot = log.metrics_snapshot or {}
+    metrics_rows = []
+    keys = list(METRIC_DEFS.get(scope, {}).keys())
+    keys.extend(key for key in snapshot if key not in keys)
+    for key in keys:
+        if key not in snapshot:
+            continue
+        value = snapshot.get(key)
+        metrics_rows.append(
+            {
+                "key": key,
+                "label": metric_label(key, scope=scope),
+                "value_text": "—" if value is None else format_number(value),
+                "unit": metric_unit(key, scope=scope),
+                "is_null": value is None,
+            }
+        )
+    matched = []
+    for entry in log.matched_rules or []:
+        level = entry.get("level")
+        matched.append(
+            {
+                **entry,
+                "level_label": LEVEL_LABELS.get(level, level),
+                "level_badge": LEVEL_BADGES.get(level, "info"),
+            }
+        )
+    run = db.session.get(DecisionRun, log.run_id)
+    semester = db.session.get(Semesters, run.semester_id) if run else None
+    reviewer = (
+        db.session.get(Users, log.reviewed_by_admin_id)
+        if log.reviewed_by_admin_id
+        else None
+    )
     if log.subject_type == SCOPE_PROFESSOR:
-        professor = db.session.get(Professors, log.professor_id)
-        return f"{professor.first_name} {professor.last_name}" if professor else "—"
-    evaluation = db.session.get(ClassEvaluations, log.class_evaluation_id)
-    if evaluation is None:
-        return "—"
-    from app.services import scoring
+        report_label = "مشاهدهٔ گزارش استاد"
+    else:
+        report_label = "مشاهدهٔ گزارش کلاس"
+    return {
+        "log": log,
+        "run": run,
+        "semester": semester,
+        "subject_label": log_subject_label(log),
+        "subject_type_label": SCOPE_LABELS.get(log.subject_type, ""),
+        "metrics_rows": metrics_rows,
+        "matched_rules": matched,
+        "is_insufficient": log.level == LEVEL_INSUFFICIENT_DATA,
+        "level_label": LEVEL_LABELS.get(log.level, log.level),
+        "level_badge": LEVEL_BADGES.get(log.level, "info"),
+        "review_label": REVIEW_LABELS.get(log.review_status, log.review_status),
+        "review_badge": REVIEW_BADGES.get(log.review_status, "info"),
+        "reviewer_name": (
+            "مدیر سیستم"
+            if reviewer is not None and reviewer.role == "ADMIN"
+            else (reviewer.username if reviewer else None)
+        ),
+        "review_options": [
+            (REVIEW_ACCEPTED, REVIEW_LABELS[REVIEW_ACCEPTED]),
+            (REVIEW_DISMISSED, REVIEW_LABELS[REVIEW_DISMISSED]),
+            (REVIEW_PENDING, REVIEW_LABELS[REVIEW_PENDING]),
+        ],
+        "report_label": report_label,
+    }
 
-    rows = scoring.class_report_rows()
-    for row in rows:
-        if row["evaluation_id"] == evaluation.id:
-            return (
-                f"{row['course_name']} · گروه {row['class_code']} · "
-                f"{row['professor_name']}"
-            )
-    return "—"
 
-
-def recent_logs(limit=50):
+def _latest_log(column, value):
     return (
         db.session.query(RecommendationLog)
-        .order_by(RecommendationLog.id.desc())
-        .limit(limit)
-        .all()
+        .join(DecisionRun, RecommendationLog.run_id == DecisionRun.id)
+        .filter(column == value)
+        .order_by(DecisionRun.created_at.desc(), DecisionRun.id.desc())
+        .first()
+    )
+
+
+def _latest_card(log):
+    if log is None:
+        return None
+    return {
+        "id": log.id,
+        "level": log.level,
+        "level_label": LEVEL_LABELS.get(log.level, log.level),
+        "level_badge": LEVEL_BADGES.get(log.level, "info"),
+        "review_status": log.review_status,
+        "review_label": REVIEW_LABELS.get(log.review_status, log.review_status),
+        "review_badge": REVIEW_BADGES.get(log.review_status, "info"),
+        "primary_recommendation": log.primary_recommendation,
+        "subject_type": log.subject_type,
+    }
+
+
+def latest_log_for_professor(professor_id):
+    return _latest_card(_latest_log(RecommendationLog.professor_id, professor_id))
+
+
+def latest_log_for_class(evaluation_id):
+    return _latest_card(
+        _latest_log(RecommendationLog.class_evaluation_id, evaluation_id)
+    )
+
+
+def pending_review_count_active():
+    """Pending recommendations of the latest run of the active semester."""
+    semester = semester_service.active_semester()
+    if semester is None:
+        return None
+    run = latest_run(semester.id)
+    if run is None:
+        return None
+    return (
+        db.session.query(RecommendationLog.id)
+        .filter(
+            RecommendationLog.run_id == run.id,
+            RecommendationLog.review_status == REVIEW_PENDING,
+        )
+        .count()
     )
 
 

@@ -10,6 +10,7 @@ from flask import (
     Blueprint,
     abort,
     flash,
+    g,
     jsonify,
     redirect,
     render_template,
@@ -21,6 +22,7 @@ from app.auth import role_required
 from app.extensions import db
 from app.models import Semesters
 from app.services import decisions as decision_service
+from app.services import scoring
 from app.services import semesters as semester_service
 from app.services.errors import ServiceError
 from app.services.page_nav import current_url, safe_next_url
@@ -38,17 +40,222 @@ STATUS_OPTIONS = [
     ("active", "فعال"),
     ("inactive", "غیرفعال"),
 ]
+SUBJECT_OPTIONS = [
+    ("", "همه"),
+    (decision_service.SCOPE_PROFESSOR, "اساتید"),
+    (decision_service.SCOPE_CLASS, "کلاس‌ها"),
+]
+REVIEW_FILTER_OPTIONS = [("", "همه")] + [
+    (key, decision_service.REVIEW_LABELS[key])
+    for key in (
+        decision_service.REVIEW_ACCEPTED,
+        decision_service.REVIEW_DISMISSED,
+        decision_service.REVIEW_PENDING,
+    )
+]
 
 
 # ---------------------------------------------------------------------------
-# «پیشنهادها» (expanded in the next step)
+# «پیشنهادها»: runs, live filters and review
 # ---------------------------------------------------------------------------
+
+
+def _decision_filters(args):
+    query = (args.get("q") or "").strip()
+    subject = (args.get("subject_type") or "").strip().upper()
+    level = (args.get("level") or "").strip().upper()
+    review = (args.get("review_status") or "").strip().upper()
+    return {
+        "query": query,
+        "subject_filter": subject if subject in decision_service.SCOPES else "",
+        "level_filter": level if level in decision_service.LOG_LEVELS else "",
+        "review_filter": (
+            review if review in decision_service.REVIEW_STATUSES else ""
+        ),
+    }
+
+
+def _decision_list_url(filters, *, semester, run=None, include_run=True):
+    params = {}
+    if semester is not None:
+        params["semester"] = semester.id
+    if include_run and run is not None:
+        params["run"] = run.id
+    if filters["subject_filter"]:
+        params["subject_type"] = filters["subject_filter"]
+    if filters["level_filter"]:
+        params["level"] = filters["level_filter"]
+    if filters["review_filter"]:
+        params["review_status"] = filters["review_filter"]
+    if filters["query"]:
+        params["q"] = filters["query"]
+    return url_for("decisions.index", **params)
+
+
+def _selected_semester(raw):
+    text = (raw or "").strip()
+    if text:
+        try:
+            semester = db.session.get(Semesters, int(text))
+        except (TypeError, ValueError):
+            semester = None
+        if semester is not None:
+            return semester
+    return semester_service.active_semester()
+
+
+def _decision_context(args):
+    filters = _decision_filters(args)
+    semesters = semester_service.all_semesters()
+    semester = _selected_semester(args.get("semester"))
+    runs = (
+        decision_service.runs_for_semester(semester.id) if semester is not None else []
+    )
+    selected_run = None
+    raw_run = (args.get("run") or "").strip()
+    if raw_run:
+        selected_run = next((run for run in runs if run.id == raw_run), None)
+    if selected_run is None and runs:
+        selected_run = runs[0]
+    summary = (
+        decision_service.run_summary(selected_run) if selected_run is not None else None
+    )
+    rows = (
+        decision_service.log_rows(
+            selected_run,
+            subject=filters["subject_filter"],
+            level=filters["level_filter"],
+            status=filters["review_filter"],
+            query=filters["query"],
+        )
+        if selected_run is not None
+        else []
+    )
+    overview = (
+        scoring.semester_overview(semester_id=semester.id)
+        if semester is not None
+        else None
+    )
+    eligible_classes = overview["eligible_classes"] if overview else 0
+    can_run = bool(semester is not None and eligible_classes > 0)
+    if semester is None:
+        run_disabled_reason = (
+            "هیچ نیم‌سال فعالی تعیین نشده است؛ ابتدا یک نیم‌سال را فعال کنید."
+        )
+    elif not can_run:
+        run_disabled_reason = (
+            "در این نیم‌سال هیچ ارزشیابی واجد شرایطی (بسته‌شده با دست‌کم 3 پاسخ) "
+            "وجود ندارد؛ اجرای تحلیل ممکن نیست."
+        )
+    else:
+        run_disabled_reason = ""
+    return {
+        **filters,
+        "semesters": semesters,
+        "semester": semester,
+        "semester_id": semester.id if semester is not None else "",
+        "runs": runs,
+        "selected_run": selected_run,
+        "selected_run_id": selected_run.id if selected_run is not None else "",
+        "run_summary": summary,
+        "rows": rows,
+        "total": len(rows),
+        "can_run": can_run,
+        "run_disabled_reason": run_disabled_reason,
+        "eligible_classes": eligible_classes,
+        "list_url": _decision_list_url(filters, semester=semester, run=selected_run),
+        "run_next_url": _decision_list_url(
+            filters, semester=semester, run=None, include_run=False
+        ),
+        "is_filtered": bool(
+            filters["query"]
+            or filters["subject_filter"]
+            or filters["level_filter"]
+            or filters["review_filter"]
+            or args.get("semester")
+            or args.get("run")
+        ),
+        "subject_options": SUBJECT_OPTIONS,
+        "level_options": [("", "همه")]
+        + [
+            (key, decision_service.LEVEL_LABELS[key])
+            for key in decision_service.LOG_LEVELS
+        ],
+        "review_options": REVIEW_FILTER_OPTIONS,
+    }
+
+
+def _render_decisions(context):
+    if request.args.get("partial") == "1":
+        return render_template("components/decision_log_results.html", **context)
+    return render_template("admin/decisions.html", **context)
 
 
 @decisions.route("")
 @role_required("ADMIN")
 def index():
-    return render_template("admin/decisions.html")
+    return _render_decisions(_decision_context(request.args))
+
+
+@decisions.route("/run", methods=["POST"])
+@role_required("ADMIN")
+def run():
+    semester_id = request.form.get("semester", "")
+    try:
+        created = decision_service.run_decisions(semester_id, g.current_user.id)
+    except ServiceError as exc:
+        flash(str(exc), "error")
+        return redirect(
+            safe_next_url(request.form.get("next"), url_for("decisions.index"))
+        )
+    summary = decision_service.run_summary(created)
+    flash(
+        f"اجرای تحلیل ثبت شد؛ {summary['total']} پیشنهاد برای بررسی آماده است.",
+        "success",
+    )
+    return redirect(
+        safe_next_url(
+            request.form.get("next"),
+            url_for(
+                "decisions.index", semester=created.semester_id, run=created.id
+            ),
+        )
+    )
+
+
+@decisions.route("/<log_id>")
+@role_required("ADMIN")
+def log_detail(log_id):
+    log = decision_service.get_log(log_id)
+    if log is None:
+        abort(404)
+    context = decision_service.log_detail_context(log)
+    return render_template("admin/decision_detail.html", **context)
+
+
+@decisions.route("/<log_id>/review", methods=["POST"])
+@role_required("ADMIN")
+def log_review(log_id):
+    log = decision_service.get_log(log_id)
+    if log is None:
+        abort(404)
+    try:
+        decision_service.review_log(
+            log,
+            status=request.form.get("review_status"),
+            note=request.form.get("review_note", ""),
+            admin_id=g.current_user.id,
+        )
+    except ServiceError as exc:
+        flash(str(exc), "error")
+    else:
+        flash("بازبینی پیشنهاد ذخیره شد.", "success")
+    return redirect(
+        safe_next_url(
+            request.form.get("next"),
+            url_for("decisions.log_detail", log_id=log.id),
+        )
+    )
 
 
 # ---------------------------------------------------------------------------

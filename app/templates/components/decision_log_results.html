@@ -1,0 +1,55 @@
+{# Recommendation list fragment: run selector, selected-run summary strip and
+   the filtered rows. The whole row links to the detail page; the run selector
+   is associated with the live filter form so it stays in the same query. #}
+{% from 'components/badge.html' import badge %}
+{% from 'components/empty_state.html' import empty_state %}
+<div data-live-fragment data-page="1">
+  {% if runs %}
+  <div class="field run-selector">
+    <label for="run">اجرای تحلیل</label>
+    <select id="run" name="run" form="decision-filter-form" data-run-select>
+      {% for item in runs %}<option value="{{ item.id }}" {% if item.id == selected_run_id %}selected{% endif %}>اجرای {{ item.created_at|tehran }} — {{ (item.counts or {}).get('professors_decided', 0) }} استاد، {{ (item.counts or {}).get('classes_decided', 0) }} کلاس</option>{% endfor %}
+    </select>
+    <small class="help-text">پیش‌فرض: آخرین اجرای این نیم‌سال؛ اجراهای قبلی دست‌نخورده می‌مانند.</small>
+  </div>
+  {% endif %}
+  <p class="results-count" data-result-count>{{ total if selected_run else 0 }} پیشنهاد پیدا شد.</p>
+  {% if selected_run %}
+  <section class="card run-summary" data-run-summary aria-label="خلاصهٔ اجرای انتخاب‌شده">
+    <div class="run-summary-head">
+      <h2>خلاصهٔ اجرای {{ selected_run.created_at|tehran }}</h2>
+      {% if semester %}<span class="muted" dir="auto">{{ semester.title }}</span>{% endif %}
+    </div>
+    <ul class="run-levels" aria-label="شمار پیشنهادها بر پایهٔ سطح">
+      {% for level in run_summary.levels %}<li data-level="{{ level.key }}"><span class="badge-line">{{ badge(level.label, level.badge) }} <bdi class="ltr" dir="ltr">{{ level.count }}</bdi></span></li>{% endfor %}
+    </ul>
+    <dl class="meta-grid">
+      <div><dt>در انتظار بررسی</dt><dd><bdi class="ltr" dir="ltr" data-pending-count>{{ run_summary.pending }}</bdi></dd></div>
+      <div><dt>استادان تصمیم‌گرفته</dt><dd><bdi class="ltr" dir="ltr">{{ run_summary.professors_decided }}</bdi></dd></div>
+      <div><dt>کلاس‌های تصمیم‌گرفته</dt><dd><bdi class="ltr" dir="ltr">{{ run_summary.classes_decided }}</bdi></dd></div>
+    </dl>
+    <p class="muted" data-skipped-note>{{ run_summary.skipped_no_data }} مورد به دلیل نبود داده کافی بررسی نشد.</p>
+  </section>
+  {% if rows %}
+  <div class="table-wrap"><table data-pattern="list">
+  <colgroup><col><col><col class="col-status"></colgroup>
+  <thead><tr><th>مورد</th><th>پیشنهاد اصلی</th><th>وضعیت</th></tr></thead><tbody>
+  {% for row in rows %}
+  <tr>
+    <td data-mobile="title" data-label="مورد"><a class="row-link" dir="auto" href="{{ url_for('decisions.log_detail', log_id=row.id, next=list_url) }}">{{ row.subject_label }}</a></td>
+    <td data-mobile="subtitle" data-label="پیشنهاد اصلی"><span class="recommendation-text" data-primary-recommendation>{{ row.primary_recommendation }}</span></td>
+    <td data-mobile="status" data-label="وضعیت"><span class="badge-line">{{ badge(row.level_label, row.level_badge) }} {{ badge(row.review_label, row.review_badge) }}</span></td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% elif query or subject_filter or level_filter or review_filter %}
+  {{ empty_state('پیشنهادی با این فیلترها پیدا نشد', 'فیلتر نوع مورد، سطح، وضعیت بررسی یا جست‌وجو را تغییر دهید.') }}
+  {% else %}
+  {{ empty_state('این اجرا پیشنهادی ندارد', 'در این اجرا برای هیچ استاد یا کلاسی پیشنهادی ثبت نشده است؛ با دکمهٔ «تحلیل و ثبت پیشنهادها» اجرای تازه‌ای بسازید.') }}
+  {% endif %}
+  {% elif semesters %}
+  {{ empty_state('هنوز اجرایی برای این نیم‌سال ثبت نشده است', 'دکمهٔ «تحلیل و ثبت پیشنهادها» را بزنید تا بر پایهٔ داده‌های فعلی یک اجرای تازه ثبت شود.') }}
+  {% else %}
+  {{ empty_state('هنوز نیم‌سال فعالی تعیین نشده است', 'برای اجرای تحلیل، ابتدا از بخش نیم‌سال‌ها یک نیم‌سال را فعال کنید.') }}
+  {% endif %}
+</div>

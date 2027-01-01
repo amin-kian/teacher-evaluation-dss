@@ -192,6 +192,19 @@ def admin_tiles():
             url_for("reports.overview"),
         )
     )
+    from app.services import decisions as decision_service
+
+    pending_recommendations = decision_service.pending_review_count_active()
+    tiles.append(
+        _tile(
+            "pending_recommendations",
+            "پیشنهادهای در انتظار بررسی",
+            "—" if pending_recommendations is None else pending_recommendations,
+            "clipboard-list",
+            url_for("decisions.index", review_status="PENDING"),
+            accent=bool(pending_recommendations),
+        )
+    )
     title = active_semester_title()
     if title:
         tiles.append(

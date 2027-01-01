@@ -495,6 +495,7 @@ def professor_detail_page(professor_id, *, semester_raw=None, now=None):
     It reuses the professor result view models (same summary, trend chart and
     class rows) so the administrator and the professor read the same partials.
     """
+    from app.services import decisions as decision_service
     from app.services import professor_results as professor_results_service
 
     professor = db.session.get(Professors, professor_id)
@@ -525,6 +526,7 @@ def professor_detail_page(professor_id, *, semester_raw=None, now=None):
         "eligible_submissions": summary["total_submissions"],
         "trend": professor_results_service._trend_chart(summary["trend"]),
         "row_link_endpoint": "reports.class_detail",
+        "latest_decision": decision_service.latest_log_for_professor(professor_id),
         "print_filters": _filters_text(
             [("نیم‌سال", _semester_title(semester_id, is_all))]
         ),
@@ -533,6 +535,7 @@ def professor_detail_page(professor_id, *, semester_raw=None, now=None):
 
 def class_detail_page(evaluation_id, *, now=None):
     """One class result for the administrator, or ``None`` for an unknown id."""
+    from app.services import decisions as decision_service
     from app.services import professor_results as professor_results_service
 
     evaluation = evaluation_service.get_evaluation(evaluation_id)
@@ -560,6 +563,7 @@ def class_detail_page(evaluation_id, *, now=None):
         "state_badge": evaluation_service.state_badge(detail["state"]),
         "charts": professor_results_service._charts(detail),
         "question_count": len(detail["questions"]),
+        "latest_decision": decision_service.latest_log_for_class(evaluation_id),
         "print_filters": _filters_text(
             [
                 ("درس", course.name),
