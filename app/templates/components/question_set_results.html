@@ -9,7 +9,7 @@
   <colgroup><col><col><col><col class="col-status"></colgroup>
   <thead><tr><th>عنوان</th><th>توضیح</th><th>نسخه، سؤال و ارزشیابی</th><th>وضعیت</th></tr></thead><tbody>
   {% for question_set, question_count, evaluation_count in rows %}
-  <tr>
+  <tr{% if question_set.status == 'ARCHIVED' %} class="is-inactive-row"{% endif %}>
     <td data-mobile="title" data-label="عنوان"><a class="row-link" dir="auto" href="{{ url_for('evaluation.question_set_detail', set_id=question_set.id, next=current_url()) }}">{{ question_set.title }}</a></td>
     <td data-mobile="subtitle" data-label="توضیح">{% if question_set.description %}<span dir="auto">{{ question_set.description }}</span>{% endif %}</td>
     <td data-mobile="meta" data-label="نسخه، سؤال و ارزشیابی"><bdi dir="auto">{{ question_set.version }}</bdi> · {{ question_count }} سؤال · {{ evaluation_count }} ارزشیابی</td>

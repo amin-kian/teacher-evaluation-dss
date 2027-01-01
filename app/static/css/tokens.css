@@ -5,6 +5,10 @@
   --color-surface: #ffffff;
   --color-surface-soft: #f0f4f5;
   --color-row-hover: #eef6f5;
+  /* State colours: one tint per row/card container, never on a cell. */
+  --color-row-active: #edf8f4;
+  --color-row-inactive: #f2f5f6;
+  --color-row-pending: #fffaf0;
   --color-text: #172b32;
   --color-muted: #52656b;
   --color-border: #d9e2e4;
@@ -30,6 +34,9 @@
     --color-surface: #1d2d33;
     --color-surface-soft: #26383e;
     --color-row-hover: #233239;
+    --color-row-active: #1f333a;
+    --color-row-inactive: #1b2a30;
+    --color-row-pending: #2c2a20;
     --color-text: #e7eff0;
     --color-muted: #b4c3c6;
     --color-border: #3b5056;

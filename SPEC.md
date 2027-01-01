@@ -67,6 +67,7 @@ These standards apply to every current and future feature.
 17. A list row is one clickable record. The title holds the only link (`a.row-link`) and that link's overlay covers the whole row, so a click anywhere on the row opens the same page — no Edit or View button, no inline `onclick`. The row's actions sit above the overlay and stay clickable; a row with no target is not clickable and shows no pointer or hover tint. Row links keep the `next` parameter of the list they were opened from, and every edit page stays reachable from its row, its detail page header or its workspace header.
 18. A row offers at most two actions, both visible, rendered by the shared `row_actions(actions)` component as labelled buttons with the primary, secondary or danger variant: no `⋯` overflow menu, no icon-only button. Rare or destructive work that does not fit belongs on the detail or edit page, never behind a disclosure in the row.
 19. An evaluation state has one label set across the whole application: «زمان‌بندی‌شده», «باز» and «بسته‌شده» — in lists, filters, tiles, tests and documents.
+20. A state colour is one background on the single container (the `tr` on a desktop, the same `tr` as a mobile card, the tile itself): every inner cell and block stays transparent, the tint uses its own token, and an inactive record is dimmed through its text colour rather than `opacity` so its buttons stay readable. No cell carries a background of its own — not even the header band, which is painted on `thead tr`.
 
 ## Workflow
 These rules apply to every change in this repository.

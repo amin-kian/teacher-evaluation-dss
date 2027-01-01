@@ -11,7 +11,7 @@
   <colgroup><col><col><col class="col-status"><col><col class="col-actions"></colgroup>
   <thead><tr><th>نام و نام خانوادگی</th><th>شماره دانشجویی</th><th>وضعیت ثبت‌نام</th><th>تاریخ ثبت‌نام</th><th>عملیات</th></tr></thead><tbody>
   {% for enrollment, student in rows %}
-  <tr>
+  <tr{% if enrollment.status != 'ACTIVE' %} class="is-inactive-row"{% endif %}>
     <td data-mobile="title" data-label="نام و نام خانوادگی"><span dir="auto">{{ student.first_name }} {{ student.last_name }}</span></td>
     <td data-mobile="subtitle" data-label="شماره دانشجویی"><span class="ltr" dir="ltr">{{ student.student_number }}</span></td>
     <td data-mobile="status" data-label="وضعیت ثبت‌نام">{{ badge('فعال' if enrollment.status == 'ACTIVE' else 'حذف‌شده', 'ACTIVE' if enrollment.status == 'ACTIVE' else 'DROPPED') }}</td>

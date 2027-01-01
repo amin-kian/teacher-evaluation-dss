@@ -10,7 +10,7 @@
   <colgroup><col><col><col><col class="col-status"><col class="col-actions"></colgroup>
   <thead><tr><th>عنوان</th><th>تاریخ شروع</th><th>تاریخ پایان</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
   {% for semester in rows %}
-  <tr{% if semester.is_active %} class="is-active-row"{% endif %}>
+  <tr{% if semester.is_active %} class="is-active-row"{% else %} class="is-inactive-row"{% endif %}>
     <td data-mobile="title" data-label="عنوان"><a class="row-link" dir="auto" href="{{ url_for('academic.semester_edit', semester_id=semester.id, next=current_url()) }}">{{ semester.title }}</a></td>
     <td data-mobile="subtitle" data-label="تاریخ شروع"><span class="ltr" dir="ltr">{{ semester.start_date|jalali }}</span></td>
     <td data-mobile="meta" data-label="تاریخ پایان"><span class="ltr" dir="ltr">{{ semester.end_date|jalali }}</span></td>

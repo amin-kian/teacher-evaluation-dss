@@ -562,3 +562,334 @@ def test_one_font_family_everywhere_and_latin_digits(live_server, browser):
         )
     finally:
         context.close()
+
+# Pages whose seed data carries a highlighted record, and the container that
+# must wear the colour: active semester row, accented stat tile, a pending
+# approval row and the dimmed rows of an inactive record.
+HIGHLIGHT_TARGETS = (
+    ("/admin", ".stat-tile-accent"),
+    ("/admin/semesters", "tr.is-active-row"),
+    ("/admin/departments", "tr.is-inactive-row"),
+    ("/admin/courses", "tr.is-inactive-row"),
+    ("/admin/classes", "tr.is-inactive-row"),
+    ("/admin/users", "tr.is-inactive-row"),
+    ("/admin/approvals", "tr.is-pending-row"),
+)
+
+
+def _rgb(value):
+    """Parse a computed ``rgb(...)``/``rgba(...)`` colour into three channels."""
+    body = value[value.find("(") + 1 : value.rfind(")")]
+    return tuple(int(float(part)) for part in body.split(",")[:3])
+
+
+def _hex_rgb(value):
+    text = value.strip().lstrip("#")
+    return tuple(int(text[index : index + 2], 16) for index in (0, 2, 4))
+
+
+def decode_png(data):
+    """Decode an 8-bit PNG screenshot into ``(width, height, channels, rows)``.
+
+    A handful of standard-library lines keep the browser suite free of an image
+    dependency while still checking real pixels instead of CSS declarations.
+    """
+    import struct
+    import zlib
+
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG screenshot"
+    offset = 8
+    chunks = bytearray()
+    while offset < len(data):
+        (length,) = struct.unpack(">I", data[offset : offset + 4])
+        kind = data[offset + 4 : offset + 8]
+        body = data[offset + 8 : offset + 8 + length]
+        offset += 12 + length
+        if kind == b"IHDR":
+            width, height, depth, colour, _, _, interlace = struct.unpack(
+                ">IIBBBBB", body
+            )
+            assert depth == 8 and interlace == 0, (depth, interlace)
+            channels = {0: 1, 2: 3, 4: 2, 6: 4}[colour]
+        elif kind == b"IDAT":
+            chunks += body
+        elif kind == b"IEND":
+            break
+    raw = zlib.decompress(bytes(chunks))
+    stride = width * channels
+    rows = []
+    previous = bytearray(stride)
+    offset = 0
+    for _ in range(height):
+        predictor = raw[offset]
+        offset += 1
+        line = bytearray(raw[offset : offset + stride])
+        offset += stride
+        if predictor == 1:
+            for i in range(channels, stride):
+                line[i] = (line[i] + line[i - channels]) & 0xFF
+        elif predictor == 2:
+            for i in range(stride):
+                line[i] = (line[i] + previous[i]) & 0xFF
+        elif predictor == 3:
+            for i in range(stride):
+                left = line[i - channels] if i >= channels else 0
+                line[i] = (line[i] + ((left + previous[i]) >> 1)) & 0xFF
+        elif predictor == 4:
+            for i in range(stride):
+                left = line[i - channels] if i >= channels else 0
+                up = previous[i]
+                corner = previous[i - channels] if i >= channels else 0
+                estimate = left + up - corner
+                distance = (
+                    abs(estimate - left),
+                    abs(estimate - up),
+                    abs(estimate - corner),
+                )
+                if distance[0] <= distance[1] and distance[0] <= distance[2]:
+                    line[i] = (line[i] + left) & 0xFF
+                elif distance[1] <= distance[2]:
+                    line[i] = (line[i] + up) & 0xFF
+                else:
+                    line[i] = (line[i] + corner) & 0xFF
+        rows.append(line)
+        previous = line
+    return width, height, channels, rows
+
+
+HIGHLIGHT_PROBE = r"""
+(selector) => {
+  const el = document.querySelector(selector);
+  if (!el) return null;
+  const rect = el.getBoundingClientRect();
+  const style = getComputedStyle(el);
+  const describe = (node) => {
+    const cls = typeof node.className === 'string'
+      ? node.className.trim().split(/\s+/).slice(0, 3).join('.')
+      : '';
+    return node.tagName.toLowerCase() + (cls ? '.' + cls : '');
+  };
+  const hidden = (node) => !node || node.closest('.visually-hidden');
+  const painted = [];
+  const addBox = (r, pad) => painted.push({
+    l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad,
+  });
+  // 1. Every glyph the container draws itself (text runs of its own nodes).
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (!node.textContent.trim() || hidden(node.parentElement)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const r of range.getClientRects()) {
+      if (r.width > 0 && r.height > 0) addBox(r, 1);
+    }
+  }
+  // 2. Widgets (badge, button, icon, checkbox) and generated text (::before).
+  for (const child of el.querySelectorAll('*')) {
+    if (hidden(child)) continue;
+    const box = child.getBoundingClientRect();
+    if (box.width === 0 && box.height === 0) continue;
+    const before = getComputedStyle(child, '::before').content;
+    const after = getComputedStyle(child, '::after').content;
+    const widget = child.matches(
+      '.badge, .button, button, svg, img, input, select, textarea, .row-actions, .row-link'
+    );
+    const generated = (before && before !== 'none') || (after && after !== 'none');
+    if (widget || generated) addBox(box, 1);
+  }
+  // 3. Hairlines drawn by a cell border.
+  for (const cell of el.querySelectorAll('td, th')) {
+    const cellStyle = getComputedStyle(cell);
+    const r = cell.getBoundingClientRect();
+    const top = parseFloat(cellStyle.borderTopWidth) || 0;
+    const bottom = parseFloat(cellStyle.borderBottomWidth) || 0;
+    if (top) addBox({ left: r.left, right: r.right, top: r.top, bottom: r.top + top }, 0);
+    if (bottom) addBox({ left: r.left, right: r.right, top: r.bottom - bottom, bottom: r.bottom }, 0);
+  }
+  const paintedAt = (x, y) => painted.some((b) => x >= b.l && x <= b.r && y >= b.t && y <= b.b);
+  const inner = { l: rect.left + 4, t: rect.top + 4, r: rect.right - 4, b: rect.bottom - 4 };
+  const points = new Map();
+  const offer = (x, y, kind) => {
+    const key = Math.round(x) + ':' + Math.round(y);
+    const existing = points.get(key);
+    if (existing) {
+      // A grid sample that later turns out to sit in a gap or beside the badge
+      // keeps its pixel and gains the more specific name.
+      if (existing.kind === 'grid' && kind !== 'grid') existing.kind = kind;
+      return;
+    }
+    if (x < inner.l || x > inner.r || y < inner.t || y > inner.b) return;
+    if (paintedAt(x, y)) return;
+    points.set(key, { x: Math.round(x), y: Math.round(y), kind });
+  };
+  for (let y = inner.t; y <= inner.b; y += 3) {
+    for (let x = inner.l; x <= inner.r; x += 3) offer(x, y, 'grid');
+  }
+  // The gaps between the stacked blocks of one card (title, facts, footer).
+  const blocks = Array.from(el.children)
+    .map((child) => child.getBoundingClientRect())
+    .filter((box) => box.height > 0)
+    .sort((a, b) => a.top - b.top);
+  for (let i = 0; i + 1 < blocks.length; i += 1) {
+    const top = blocks[i].bottom;
+    const bottom = blocks[i + 1].top;
+    if (bottom - top < 1) continue;
+    const y = (top + bottom) / 2;
+    for (const share of [0.25, 0.5, 0.75]) offer(rect.left + rect.width * share, y, 'gap');
+  }
+  // The patch behind and beside the status badge.
+  for (const badge of Array.from(el.querySelectorAll('.badge'))) {
+    const box = badge.getBoundingClientRect();
+    const midY = (box.top + box.bottom) / 2;
+    const midX = (box.left + box.right) / 2;
+    offer(box.left - 3, midY, 'badge');
+    offer(box.right + 3, midY, 'badge');
+    offer(midX, box.top - 3, 'badge');
+    offer(midX, box.bottom + 3, 'badge');
+  }
+  const candidates = Array.from(points.values());
+  const picked = [];
+  const add = (list, limit) => {
+    let added = 0;
+    for (const point of list) {
+      if (added >= limit || picked.length >= 22 || picked.includes(point)) continue;
+      picked.push(point);
+      added += 1;
+    }
+  };
+  add(candidates.filter((point) => point.kind === 'gap'), 6);
+  add(candidates.filter((point) => point.kind === 'badge'), 4);
+  const grid = candidates.filter((point) => point.kind === 'grid');
+  const step = Math.max(1, Math.floor(grid.length / 12));
+  for (let i = 0; i < grid.length && picked.length < 22; i += step) picked.push(grid[i]);
+  // Nothing inside the container may repaint the state tint cell by cell.
+  const offenders = [];
+  for (const child of el.querySelectorAll('*')) {
+    if (child.matches('.badge, .button, button, .row-link')) continue;
+    const background = getComputedStyle(child).backgroundColor;
+    if (background !== 'rgba(0, 0, 0, 0)' && background !== 'transparent') {
+      offenders.push(describe(child) + ' ' + background);
+    }
+  }
+  return {
+    description: describe(el),
+    background: style.backgroundColor,
+    rowHover: getComputedStyle(document.documentElement).getPropertyValue('--color-row-hover').trim(),
+    badges: el.querySelectorAll('.badge').length,
+    rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
+    points: picked.map((point) => ({
+      x: point.x, y: point.y, kind: point.kind,
+      relX: point.x - rect.left, relY: point.y - rect.top,
+    })),
+    offenders,
+  };
+}
+"""
+
+
+
+@pytest.mark.parametrize("state", ["default", "hover"])
+def test_row_state_colour_paints_one_container(live_server, browser, state):
+    """A highlighted row/tile is one flush tint at every width, in both states.
+
+    Two halves: no descendant (badge, button and row link aside) may compute a
+    background of its own, and sampled pixels of the element screenshot — over
+    the whole container, the gaps between its blocks and the patch behind the
+    badge — must all equal the container colour.
+    """
+    context = browser.new_context(
+        viewport={"width": 1280, "height": 900}, device_scale_factor=1
+    )
+    page = sign_in(context, live_server, "admin", "admin123")
+    report = []
+    checked = 0
+    tinted = 0
+    try:
+        for path, selector in HIGHLIGHT_TARGETS:
+            for width in (360, 1280):
+                where = f"{path} «{selector}» @{width}px ({state})"
+                page.set_viewport_size({"width": width, "height": 900})
+                page.goto(f"{live_server}{path}")
+                page.wait_for_timeout(120)
+                page.evaluate(
+                    "(selector) => document.querySelector(selector)"
+                    ".scrollIntoView({block: 'center'})",
+                    selector,
+                )
+                page.wait_for_timeout(80)
+                probe = page.evaluate(HIGHLIGHT_PROBE, selector)
+                if probe is None:
+                    report.append(f"{where}: no highlighted element on the page")
+                    continue
+                checked += 1
+                if probe["offenders"]:
+                    report.append(
+                        f"{where}: inner blocks paint their own background: "
+                        f"{probe['offenders']}"
+                    )
+                if state == "hover":
+                    page.mouse.move(
+                        probe["rect"]["x"] + probe["rect"]["width"] / 2,
+                        probe["rect"]["y"] + probe["rect"]["height"] / 2,
+                    )
+                    page.wait_for_timeout(200)
+                    hovered = page.evaluate(
+                        """(selector) => {
+                          const style = getComputedStyle(document.querySelector(selector));
+                          return { image: style.backgroundImage, colour: style.backgroundColor };
+                        }""",
+                        selector,
+                    )
+                    expected = (
+                        _hex_rgb(probe["rowHover"])
+                        if hovered["image"] != "none"
+                        else _rgb(hovered["colour"])
+                    )
+                    if hovered["image"] != "none":
+                        tinted += 1
+                else:
+                    expected = _rgb(probe["background"])
+                kinds = {point["kind"] for point in probe["points"]}
+                if len(probe["points"]) < 12:
+                    report.append(
+                        f"{where}: only {len(probe['points'])} sample points "
+                        f"({sorted(kinds)})"
+                    )
+                if width == 360 and probe["description"].startswith("tr"):
+                    if "gap" not in kinds:
+                        report.append(f"{where}: no sample in the gaps between blocks")
+                    if probe["badges"] and "badge" not in kinds:
+                        report.append(f"{where}: no sample beside the badge")
+                shot = page.screenshot(
+                    clip={
+                        "x": probe["rect"]["x"],
+                        "y": probe["rect"]["y"],
+                        "width": probe["rect"]["width"],
+                        "height": probe["rect"]["height"],
+                    }
+                )
+                image_width, image_height, channels, rows = decode_png(shot)
+                for point in probe["points"]:
+                    x = int(
+                        round(point["relX"] * image_width / probe["rect"]["width"])
+                    )
+                    y = int(
+                        round(point["relY"] * image_height / probe["rect"]["height"])
+                    )
+                    x = min(max(x, 0), image_width - 1)
+                    y = min(max(y, 0), image_height - 1)
+                    start = x * channels
+                    pixel = tuple(rows[y][start : start + 3])
+                    if any(abs(a - b) > 2 for a, b in zip(pixel, expected)):
+                        report.append(
+                            f"{where}: {point['kind']} pixel ({x},{y}) is {pixel}, "
+                            f"expected {expected}"
+                        )
+    finally:
+        context.close()
+    assert checked >= len(HIGHLIGHT_TARGETS), "no highlighted element was checked"
+    if state == "hover":
+        assert tinted, "the pointer never produced a hover tint to check"
+    assert not report, "\n".join(report)
+

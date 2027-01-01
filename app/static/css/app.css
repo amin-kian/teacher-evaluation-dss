@@ -98,7 +98,9 @@ a.stat-tile:hover { border-color: var(--color-accent); text-decoration: none; tr
 .stat-tile-value { font-size: 1.4rem; font-weight: 750; line-height: 1.35; overflow-wrap: anywhere; }
 .stat-tile-label { color: var(--color-muted); font-size: .88rem; }
 .stat-tile-accent { background: #fffaf0; border-color: #ecd9a8; }
-.stat-tile-accent .stat-tile-icon { background: #fff0cf; color: var(--color-pending); }
+/* The accented tile is one container tint; its icon chip stays transparent so
+   the tile has no second, differently coloured block inside it. */
+.stat-tile-accent .stat-tile-icon { background: transparent; color: var(--color-pending); }
 .quick-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .hub-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: .85rem; }
 .nav-card { display: flex; align-items: center; gap: .75rem; padding: 1rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); color: var(--color-text); transition: border-color var(--transition), transform var(--transition); }
@@ -166,8 +168,11 @@ h2 { font-size: 1.15rem; }
 .table-wrap { container: list / inline-size; }
 .table-wrap table { width: 100%; border: 1px solid var(--color-border); border-radius: var(--radius); border-collapse: separate; border-spacing: 0; background: var(--color-surface); text-align: start; }
 th, td { padding: .7rem .8rem; border-bottom: 1px solid var(--color-border); vertical-align: middle; text-align: start; }
-th { background: var(--color-surface-soft); color: var(--color-muted); font-size: .86rem; font-weight: 700; }
-td { overflow-wrap: anywhere; }
+/* The header band is painted on its row, never on the cells: like every other
+   state colour it belongs to the container, so a cell can never leave a gap. */
+.table-wrap thead tr { background: var(--color-surface-soft); }
+th { background: transparent; color: var(--color-muted); font-size: .86rem; font-weight: 700; }
+td { background: transparent; overflow-wrap: anywhere; }
 tbody tr:last-child td { border-bottom: 0; }
 /* ---------- The whole row is the link (stretched link) ---------- */
 /* The title cell carries the one real `<a class="row-link">` of the row; its
@@ -266,7 +271,17 @@ tbody tr:last-child td { border-bottom: 0; }
 .live-progress::after { content: ""; display: block; width: 35%; height: 100%; background: var(--color-accent); transform: translateX(300%); opacity: 0; }
 .live-progress.is-active::after { opacity: 1; animation: live-progress 1s ease-in-out infinite; }
 .live-clear[hidden] { display: none; }
-.is-active-row td { background: #edf8f4; }
+/* ---------- Row state colours: one tint on the container ---------- */
+/* Every row state paints the row itself — the `tr`, which is also the mobile
+   card — as one flush background with the card's own border-radius. Inner cells
+   stay transparent (`td`, `th`, `[data-label]`, `.row-actions`), so there are no
+   white gaps between the title, the fact lines and the footer and no patch
+   behind the badge. Dimming is done with the text colour, never `opacity`,
+   because opacity would fade the buttons inside the row. */
+.table-wrap tbody tr.is-active-row { background: var(--color-row-active); }
+.table-wrap tbody tr.is-inactive-row { background: var(--color-row-inactive); color: var(--color-muted); }
+.table-wrap tbody tr.is-inactive-row td[data-mobile="title"] { font-weight: 600; }
+.table-wrap tbody tr.is-pending-row { background: var(--color-row-pending); }
 @keyframes live-progress { to { transform: translateX(-300%); } }
 .input-notice { color: var(--color-danger); font-size: .84rem; }
 .dialog-card { width: 100%; padding: 1.5rem; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); color: var(--color-text); }

@@ -12,7 +12,7 @@
   <thead><tr><th>نام و نام خانوادگی</th><th>نقش و کد</th><th>تاریخ ثبت‌نام</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
   {% for user, profile in users %}
   {% set name = (profile.first_name ~ ' ' ~ profile.last_name) if profile else 'مدیر سیستم' %}
-  <tr>
+  <tr{% if user.status != 'ACTIVE' %} class="is-inactive-row"{% endif %}>
     <td data-mobile="title" data-label="نام و نام خانوادگی">{% if user.role != 'ADMIN' %}<a class="row-link" dir="auto" href="{{ url_for('admin.edit_user', user_id=user.id, next=current_url()) }}">{{ name }}</a>{% else %}<span dir="auto">{{ name }}</span>{% endif %}</td>
     <td data-mobile="subtitle" data-label="نقش و کد">{{ {'STUDENT': 'دانشجو', 'PROFESSOR': 'استاد', 'ADMIN': 'مدیر'}[user.role] }} · <span class="ltr" dir="ltr">{{ user.username }}</span></td>
     <td data-mobile="meta" data-label="تاریخ ثبت‌نام"><span class="ltr" dir="ltr">{{ user.registered_at|jalali }}</span></td>

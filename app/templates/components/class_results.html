@@ -10,7 +10,7 @@
   <colgroup><col><col><col><col class="col-status"><col class="col-actions"></colgroup>
   <thead><tr><th>درس</th><th>استاد</th><th>مشخصات کلاس</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
   {% for offering, course, department, professor, semester, professor_status, student_count in rows %}
-  <tr>
+  <tr{% if not offering.is_active %} class="is-inactive-row"{% endif %}>
     <td data-mobile="title" data-label="درس"><a class="row-link" dir="auto" href="{{ url_for('academic.class_detail', class_id=offering.id, next=current_url()) }}">{{ course.name }}</a>{% if not course.is_active %} {{ badge('درس غیرفعال', 'INACTIVE') }}{% endif %}</td>
     <td data-mobile="subtitle" data-label="استاد"><span dir="auto">{{ professor.first_name }} {{ professor.last_name }}</span>{% if professor_status != 'ACTIVE' %} {{ badge('استاد غیرفعال', 'INACTIVE') }}{% endif %}</td>
     <td data-mobile="meta" data-label="مشخصات کلاس"><span class="ltr" dir="ltr">{{ course.course_code }}</span> · گروه <span class="ltr" dir="ltr">{{ offering.class_code }}</span> · <span dir="auto">{{ semester.title }}</span>{% if not semester.is_active %} {{ badge('غیرفعال', 'INACTIVE') }}{% endif %} · {{ student_count }} دانشجو</td>

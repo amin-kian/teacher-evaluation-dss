@@ -10,7 +10,7 @@
   <colgroup><col><col><col><col class="col-status"><col class="col-actions"></colgroup>
   <thead><tr><th>نام درس</th><th>کد درس</th><th>گروه آموزشی</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
   {% for course, department in rows %}
-  <tr>
+  <tr{% if not course.is_active %} class="is-inactive-row"{% endif %}>
     <td data-mobile="title" data-label="نام درس"><a class="row-link" dir="auto" href="{{ url_for('academic.course_edit', course_id=course.id, next=current_url()) }}">{{ course.name }}</a></td>
     <td data-mobile="subtitle" data-label="کد درس"><span class="ltr" dir="ltr">{{ course.course_code }}</span></td>
     <td data-mobile="meta" data-label="گروه آموزشی"><span dir="auto">{{ department.name }}</span>{% if not department.is_active %} {{ badge('گروه غیرفعال', 'INACTIVE') }}{% endif %}</td>
