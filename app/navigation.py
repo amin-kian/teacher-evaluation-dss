@@ -230,6 +230,29 @@ NAV_GROUPS = (
         ),
     ),
     NavGroup(
+        key="decisions",
+        label="تصمیم‌یار",
+        roles=ADMIN_ONLY,
+        items=(
+            _item(
+                "decision-logs",
+                "پیشنهادها",
+                "پیشنهادهای تصمیم‌یار برای بازبینی مدیر",
+                "clipboard-list",
+                "decisions.index",
+                ADMIN_ONLY,
+            ),
+            _item(
+                "decision-rules",
+                "قوانین تصمیم",
+                "قواعد سطح تصمیم‌یار و پیش‌نمایش زندهٔ آن‌ها",
+                "list-checks",
+                "decisions.rules",
+                ADMIN_ONLY,
+            ),
+        ),
+    ),
+    NavGroup(
         key="classes",
         label="کلاس‌ها",
         roles=CLASS_ROLES,

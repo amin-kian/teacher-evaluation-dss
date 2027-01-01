@@ -10,6 +10,7 @@ fields are the only columns a review may change.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from sqlalchemy import func
@@ -374,7 +375,7 @@ def metric_unit(metric, *, scope=None) -> str:
 
 
 def _field(source, name, default=None):
-    if isinstance(source, dict):
+    if isinstance(source, Mapping):
         return source.get(name, default)
     return getattr(source, name, default)
 
@@ -699,7 +700,7 @@ def list_rules(*, query="", scope="", level="", status=""):
         if status == "inactive" and rule.is_active:
             continue
         haystack = normalize_search(
-            rule.name, rule.recommendation_text, condition_text(rule)
+            " ".join((rule.name, rule.recommendation_text))
         )
         if tokens and not all(token in haystack for token in tokens):
             continue
@@ -881,12 +882,16 @@ def simulate_rule(rule_draft, semester_id) -> dict:
         else bundle["classes"]
     )
     matches = []
+    subject_count = 0
+    valued_count = 0
     for entry in entries:
         if values["scope"] == SCOPE_PROFESSOR and entry.get("low_sample"):
             continue
+        subject_count += 1
         value = entry["metrics"].get(values["metric"])
         if value is None:
             continue
+        valued_count += 1
         if matches_condition(
             values["operator"], value, values["threshold_min"], values["threshold_max"]
         ):
@@ -903,6 +908,8 @@ def simulate_rule(rule_draft, semester_id) -> dict:
         "error": None,
         "count": len(matches),
         "matches": matches,
+        "subject_count": subject_count,
+        "valued_count": valued_count,
         "condition_text": condition_text(draft_view),
         "metric_label": metric_label(values["metric"], scope=values["scope"]),
         "semester_title": semester.title,

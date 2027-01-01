@@ -1,0 +1,24 @@
+{# Decision-rule list fragment. The whole row links to the edit page; rows carry
+   no Edit/Delete buttons and rules are never deleted, only deactivated. #}
+{% from 'components/empty_state.html' import empty_state %}
+{% from 'components/badge.html' import badge %}
+<div data-live-fragment data-page="1">
+  <p class="results-count" data-result-count>{{ total }} قانون پیدا شد.</p>
+  {% if rows %}
+  <div class="table-wrap"><table data-pattern="list">
+  <colgroup><col><col><col class="col-status"></colgroup>
+  <thead><tr><th>قانون</th><th>شرط</th><th>وضعیت</th></tr></thead><tbody>
+  {% for rule in rows %}
+  <tr>
+    <td data-mobile="title" data-label="قانون"><a class="row-link" dir="auto" href="{{ url_for('decisions.rule_edit', rule_id=rule.id, next=list_url) }}">{{ rule.name }}</a></td>
+    <td data-mobile="subtitle" data-label="شرط">{{ rule.condition_text }}</td>
+    <td data-mobile="status" data-label="وضعیت"><span class="badge-line">{{ badge(rule.level_label, rule.level_badge) }} {{ badge('فعال' if rule.is_active else 'غیرفعال', 'ACTIVE' if rule.is_active else 'INACTIVE') }}</span></td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% elif query %}
+  {{ empty_state('قانونی پیدا نشد', 'عبارت جست‌وجو را تغییر دهید یا فیلتر دامنه، سطح و وضعیت را پاک کنید.') }}
+  {% else %}
+  {{ empty_state('قانونی برای نمایش نیست', 'با دکمهٔ «قانون جدید» اولین قانون تصمیم‌یار را بسازید.') }}
+  {% endif %}
+</div>

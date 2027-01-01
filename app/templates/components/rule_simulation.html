@@ -1,0 +1,17 @@
+{# Live simulation result of the rule form (server-rendered first, then
+   refreshed in place by decisions-simulation.js; never stores anything). #}
+{% if simulation.ok %}
+<p data-simulation-summary>با این قانون در نیم‌سال <span dir="auto">{{ simulation.semester_title }}</span> مطابقت دارند: <bdi class="ltr" dir="ltr" data-simulation-count>{{ simulation.count }}</bdi> مورد</p>
+{% if simulation.subject_count == 0 %}
+<p class="muted" data-simulation-empty>در این نیم‌سال دادهٔ واجد شرایطی برای بررسی این قانون وجود ندارد.</p>
+{% elif simulation_matches %}
+<ul class="simulation-matches">
+  {% for match in simulation_matches %}<li><span dir="auto">{{ match.name }}</span> — <bdi class="ltr" dir="ltr">{{ match.value_text }}</bdi></li>{% endfor %}
+</ul>
+{% if simulation.count > 5 %}<p class="muted">و {{ simulation.count - 5 }} مورد دیگر</p>{% endif %}
+{% else %}
+<p class="muted" data-simulation-empty>هیچ موردی با این قانون مطابقت ندارد.</p>
+{% endif %}
+{% else %}
+<p class="muted" data-simulation-empty>{{ simulation.error }}</p>
+{% endif %}

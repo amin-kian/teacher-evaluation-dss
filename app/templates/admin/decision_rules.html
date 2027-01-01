@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/live_list.html' import live_list_form %}
+{% block title %}قوانین تصمیم{% endblock %}
+{% block content %}
+{% call page_header('قوانین تصمیم', 'قوانین به ترتیب اولویت بررسی می‌شوند؛ عدد کوچک‌تر زودتر ارزیابی و پیشنهاد اصلی می‌شود. قوانین حذف نمی‌شوند و فقط غیرفعال می‌شوند.', action_url=url_for('decisions.rule_new'), action_text='قانون جدید') %}{% endcall %}
+<div data-live-list>
+{% call live_list_form(url_for('decisions.rules'), query, is_filtered, 'جست‌وجوی نام قانون یا متن پیشنهاد', 'نام قانون یا متن پیشنهاد') %}
+  <div class="field"><label for="scope">دامنه</label><select id="scope" name="scope">{% for value, label in scope_options %}<option value="{{ value }}" {% if scope_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="level">سطح</label><select id="level" name="level">{% for value, label in level_options %}<option value="{{ value }}" {% if level_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="status">وضعیت</label><select id="status" name="status">{% for value, label in status_options %}<option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+{% endcall %}
+<div class="live-results" data-live-results>{% include 'components/decision_rule_results.html' %}</div>
+</div>
+{% endblock %}

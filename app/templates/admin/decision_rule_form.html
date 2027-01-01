@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% block title %}{{ 'ویرایش قانون تصمیم' if rule else 'قانون جدید' }}{% endblock %}
+{% block content %}
+{{ page_header('ویرایش قانون تصمیم' if rule else 'قانون جدید', 'دامنه، شاخص، عملگر و آستانه را مشخص کنید؛ پیش‌نمایش زنده نشان می‌دهد این قانون در نیم‌سال انتخاب‌شده با چه موردهایی مطابقت دارد.', trail=[('قوانین تصمیم', url_for('decisions.rules'))]) }}
+<section class="card form-card">
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  {% if duplicate_warning %}<div class="alert alert-info" role="status" data-duplicate-warning>{{ duplicate_warning }}</div>{% endif %}
+  <form method="post" class="form-grid" data-rule-form data-submit-guard data-metrics='{{ metrics_json|tojson }}'>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    <div class="field">
+      <label for="name">نام قانون</label>
+      <input id="name" name="name" value="{{ values.get('name', '') }}" dir="auto" maxlength="80" autocomplete="off" aria-describedby="name-help name-error" {% if field_errors.get('name') %}aria-invalid="true"{% endif %} required>
+      <small class="help-text" id="name-help">نام یکتا بین 3 تا 80 نویسه؛ در فهرست و عکس فوری پیشنهادها دیده می‌شود.</small>
+      {% if field_errors.get('name') %}<small class="field-error" id="name-error">{{ field_errors.name }}</small>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="scope">دامنه</label>
+      <select id="scope" name="scope" data-rule-scope aria-describedby="scope-help" {% if field_errors.get('scope') %}aria-invalid="true"{% endif %} required>
+        {% for value, label in scope_options %}<option value="{{ value }}" {% if values.get('scope') == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <small class="help-text" id="scope-help">با تغییر دامنه، فهرست شاخص‌های مجاز دوباره پر می‌شود.</small>
+      {% if field_errors.get('scope') %}<small class="field-error">{{ field_errors.scope }}</small>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="metric">شاخص</label>
+      <select id="metric" name="metric" data-rule-metric aria-describedby="metric-help" {% if field_errors.get('metric') %}aria-invalid="true"{% endif %} required>
+        {% for option in metric_options %}<option value="{{ option.value }}" data-unit="{{ option.unit }}" data-range="{{ option.range }}" {% if option.selected %}selected{% endif %}>{{ option.label }}</option>{% endfor %}
+      </select>
+      <small class="help-text" id="metric-help">فقط شاخص‌های همان دامنه قابل انتخاب هستند؛ مقادیر از موتور امتیازدهی می‌آیند.</small>
+      {% if field_errors.get('metric') %}<small class="field-error">{{ field_errors.metric }}</small>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="operator">عملگر مقایسه</label>
+      <select id="operator" name="operator" data-rule-operator {% if field_errors.get('operator') %}aria-invalid="true"{% endif %} required>
+        {% for value, label in operator_options %}<option value="{{ value }}" {% if values.get('operator') == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      {% if field_errors.get('operator') %}<small class="field-error">{{ field_errors.operator }}</small>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="threshold_min">آستانهٔ اول <span class="metric-unit" data-unit-label>{{ unit_label }}</span></label>
+      <input id="threshold_min" name="threshold_min" type="text" inputmode="decimal" dir="ltr" value="{{ values.get('threshold_min', '') }}" data-allow="number" data-hint="permanent" autocomplete="off" spellcheck="false" aria-describedby="threshold_min-help threshold_min-notice threshold_min-error" {% if field_errors.get('threshold_min') %}aria-invalid="true"{% endif %} required>
+      <small class="help-text" id="threshold_min-help">بازهٔ مجاز: <span data-range-hint>{{ range_hint }}</span>. فقط اعداد انگلیسی.</small>
+      <small class="input-notice" id="threshold_min-notice" aria-live="polite"></small>
+      {% if field_errors.get('threshold_min') %}<small class="field-error" id="threshold_min-error">{{ field_errors.threshold_min }}</small>{% endif %}
+    </div>
+
+    <div class="field" data-threshold-max {% if values.get('operator') != 'BETWEEN' %}hidden{% endif %}>
+      <label for="threshold_max">آستانهٔ دوم <span class="metric-unit" data-unit-label>{{ unit_label }}</span></label>
+      <input id="threshold_max" name="threshold_max" type="text" inputmode="decimal" dir="ltr" value="{{ values.get('threshold_max', '') }}" data-allow="number" data-hint="permanent" autocomplete="off" spellcheck="false" aria-describedby="threshold_max-help threshold_max-notice threshold_max-error" {% if values.get('operator') != 'BETWEEN' %}disabled{% endif %} {% if field_errors.get('threshold_max') %}aria-invalid="true"{% endif %}>
+      <small class="help-text" id="threshold_max-help">فقط برای عملگر «بین»؛ باید بزرگ‌تر از آستانهٔ اول باشد و هر دو سر بازه شامل می‌شوند.</small>
+      <small class="input-notice" id="threshold_max-notice" aria-live="polite"></small>
+      {% if field_errors.get('threshold_max') %}<small class="field-error" id="threshold_max-error">{{ field_errors.threshold_max }}</small>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="level">سطح</label>
+      <select id="level" name="level" {% if field_errors.get('level') %}aria-invalid="true"{% endif %} required>
+        {% for value, label in level_options %}<option value="{{ value }}" {% if values.get('level') == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      {% if field_errors.get('level') %}<small class="field-error">{{ field_errors.level }}</small>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="recommendation_text">متن پیشنهاد</label>
+      <textarea id="recommendation_text" name="recommendation_text" maxlength="500" data-char-input aria-describedby="recommendation_text-help recommendation_text-error" {% if field_errors.get('recommendation_text') %}aria-invalid="true"{% endif %} required>{{ values.get('recommendation_text', '') }}</textarea>
+      <small class="help-text" id="recommendation_text-help">لحن پیشنهاد باید حمایتی و غیرتنبیهی باشد؛ بین 5 تا 500 نویسه. شمارنده: <bdi class="ltr" dir="ltr" data-char-count>{{ values.get('recommendation_text', '')|length }} / 500</bdi></small>
+      {% if field_errors.get('recommendation_text') %}<small class="field-error" id="recommendation_text-error">{{ field_errors.recommendation_text }}</small>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="priority">اولویت</label>
+      <input id="priority" name="priority" type="text" inputmode="numeric" dir="ltr" value="{{ values.get('priority', '') }}" data-allow="digits" data-hint="permanent" maxlength="5" autocomplete="off" spellcheck="false" aria-describedby="priority-help priority-notice priority-error" {% if field_errors.get('priority') %}aria-invalid="true"{% endif %} required>
+      <small class="help-text" id="priority-help">عدد کوچک‌تر زودتر بررسی می‌شود و پیشنهاد اصلی از اولین قانون مطابق می‌آید. پیش‌فرض: مضرب بعدی 10 در همین دامنه؛ اولویت در هر دامنه یکتاست.</small>
+      <small class="input-notice" id="priority-notice" aria-live="polite"></small>
+      {% if field_errors.get('priority') %}<small class="field-error" id="priority-error">{{ field_errors.priority }}</small>{% endif %}
+    </div>
+
+    <div class="field">
+      <label class="checkbox-field" for="is_active"><input id="is_active" name="is_active" type="checkbox" {% if values.get('is_active') %}checked{% endif %}> قانون فعال است</label>
+      <small class="help-text">فقط قوانین فعال در اجرای تحلیل بررسی می‌شوند.</small>
+    </div>
+
+    <div class="actions">
+      <button class="button button-primary" type="submit">{{ 'ذخیره تغییرات' if rule else 'ایجاد قانون' }}</button>
+      <a class="button button-secondary" href="{{ next_url or url_for('decisions.rules') }}">انصراف</a>
+    </div>
+  </form>
+</section>
+
+<section class="card simulation-panel" data-simulation data-simulate-url="{{ url_for('decisions.rule_simulate') }}" aria-labelledby="simulation-title">
+  <div class="simulation-head">
+    <h2 id="simulation-title">پیش‌نمایش زندهٔ قانون</h2>
+    <div class="field simulation-semester">
+      <label for="simulation_semester">نیم‌سال پیش‌نمایش</label>
+      <select id="simulation_semester" data-simulation-semester>
+        {% for semester in semesters %}<option dir="auto" value="{{ semester.id }}" {% if (simulation_semester_id|string) == (semester.id|string) %}selected{% endif %}>{{ semester.title }}{% if semester.is_active %} (فعال){% endif %}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+  <p class="muted">این پیش‌نمایش فقط خواندنی است و هیچ قانون، اجرا یا پیشنهادی ثبت نمی‌کند.</p>
+  <div data-simulation-result aria-live="polite">{% include 'components/rule_simulation.html' %}</div>
+</section>
+
+{% if rule %}
+<section class="card" data-rule-state>
+  <h2>وضعیت قانون</h2>
+  <p class="muted">قوانین هرگز حذف نمی‌شوند؛ برای کنارگذاشتن یک قانون، آن را غیرفعال کنید تا در اجراهای بعدی بررسی نشود. عکس فوری اجراهای قبلی تغییر نمی‌کند.</p>
+  <form method="post" action="{{ url_for('decisions.rule_toggle', rule_id=rule.id) }}" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ next_url or url_for('decisions.rule_edit', rule_id=rule.id) }}">
+    <button class="button button-secondary" type="submit">{{ 'غیرفعال‌کردن قانون' if rule.is_active else 'فعال‌کردن قانون' }}</button>
+    <span class="muted">وضعیت کنونی: {{ 'فعال' if rule.is_active else 'غیرفعال' }}</span>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/decisions-simulation.js') }}" defer></script>
+{% endblock %}

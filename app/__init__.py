@@ -38,6 +38,7 @@ def create_app(config_object=None):
         role_label,
     )
     from app.reports import reports
+    from app.decisions import decisions
     from app.routes import main
     from app.services.page_nav import back_target, current_url, page_trail, safe_next_url
     from app.student import student
@@ -48,6 +49,7 @@ def create_app(config_object=None):
     app.register_blueprint(evaluation)
     app.register_blueprint(student)
     app.register_blueprint(reports)
+    app.register_blueprint(decisions)
     app.register_blueprint(main)
 
     # Templates render breadcrumbs and the back button from the nav registry.

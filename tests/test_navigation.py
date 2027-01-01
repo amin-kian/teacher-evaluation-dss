@@ -145,12 +145,14 @@ def test_admin_registry_groups_items_and_quick_actions(app, admin):
             "academic",
             "evaluation",
             "reports",
+            "decisions",
         ]
         assert [group["label"] for group in groups] == [
             "کاربران",
             "ساختار آموزشی",
             "ارزشیابی",
             "گزارش‌ها",
+            "تصمیم‌یار",
         ]
         assert [item["key"] for item in groups[0]["entries"]] == [
             "users",
@@ -179,6 +181,14 @@ def test_admin_registry_groups_items_and_quick_actions(app, admin):
             "/admin/reports",
             "/admin/reports/professors",
             "/admin/reports/classes",
+        ]
+        assert [item["key"] for item in groups[4]["entries"]] == [
+            "decision-logs",
+            "decision-rules",
+        ]
+        assert [item["url"] for item in groups[4]["entries"]] == [
+            "/admin/decisions",
+            "/admin/decisions/rules",
         ]
         assert {item["key"] for item in quick_actions(groups)} == {
             "user-new",
@@ -213,6 +223,8 @@ def test_registry_splits_pages_from_actions(app, admin):
         "report-overview",
         "report-professors",
         "report-classes",
+        "decision-logs",
+        "decision-rules",
     }
     # Every action names the page that owns it, and that page exists as a page.
     for key in actions:
@@ -287,6 +299,8 @@ def test_registry_items_only_target_their_own_role():
         "report-overview",
         "report-professors",
         "report-classes",
+        "decision-logs",
+        "decision-rules",
     }
     assert member_keys == {
         "student-classes",
@@ -317,7 +331,7 @@ def test_every_registered_endpoint_is_reachable_for_admin(app, admin):
     with app.test_request_context("/admin"):
         groups = resolve_navigation("ADMIN")
         urls = [item["url"] for group in groups for item in group["entries"]]
-    assert len(urls) == len(set(urls)) == 15
+    assert len(urls) == len(set(urls)) == 17
     for url in urls:
         assert client.get(url).status_code == 200, url
 
@@ -341,6 +355,8 @@ def test_admin_shell_renders_sidebar_drawer_and_active_item(app, admin):
         "report-overview",
         "report-professors",
         "report-classes",
+        "decision-logs",
+        "decision-rules",
     }
     assert active_nav_keys(html) == {"users"}
     assert "مدیر سیستم" in html
@@ -369,6 +385,9 @@ def test_active_item_follows_the_current_path(app, admin):
         "/admin/reports": {"report-overview"},
         "/admin/reports/professors": {"report-professors"},
         "/admin/reports/classes": {"report-classes"},
+        "/admin/decisions": {"decision-logs"},
+        "/admin/decisions/rules": {"decision-rules"},
+        "/admin/decisions/rules/new": {"decision-rules"},
     }
     offering = ClassOfferings.query.first()
     expected[f"/admin/classes/{offering.id}"] = {"classes"}
