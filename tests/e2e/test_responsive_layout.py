@@ -48,6 +48,18 @@ LIST_PAGES = (
     "/professor/classes",
 )
 
+# Filled in by the live-server fixture once the demo answers exist: the class
+# result page of professor 9001 that has enough answers to draw its charts.
+PROFESSOR_RESULT_PATH = None
+
+
+def list_pages():
+    """Every list page, including the counted result page of professor 9001."""
+    pages = list(LIST_PAGES) + ["/professor/results"]
+    if PROFESSOR_RESULT_PATH:
+        pages.append(PROFESSOR_RESULT_PATH)
+    return tuple(pages)
+
 MEASURE = """
 () => {
   const doc = document.documentElement;
@@ -202,9 +214,29 @@ def _add_pending_registration():
     db.session.commit()
 
 
+def _professor_result_path():
+    """``/professor/results/<id>`` of a closed 9001 class with enough answers."""
+    from app.models import ClassEvaluations, ClassOfferings, Professors
+    from app.services import scoring
+
+    rows = (
+        db.session.query(ClassEvaluations)
+        .join(ClassOfferings, ClassEvaluations.class_offering_id == ClassOfferings.id)
+        .join(Professors, ClassOfferings.professor_id == Professors.id)
+        .filter(Professors.personnel_code == "9001")
+        .order_by(ClassEvaluations.id.asc())
+        .all()
+    )
+    for evaluation in rows:
+        if scoring.class_result(evaluation)["visible"]:
+            return f"/professor/results/{evaluation.id}"
+    raise AssertionError("seed-demo --with-answers left no visible class for 9001")
+
+
 @pytest.fixture(scope="module")
 def live_server(tmp_path_factory):
     """The real app on a throwaway file database, served on a free port."""
+    global PROFESSOR_RESULT_PATH
     database = tmp_path_factory.mktemp("layout") / "layout.sqlite"
     app = create_app(
         {
@@ -214,12 +246,15 @@ def live_server(tmp_path_factory):
         }
     )
     with app.app_context():
-        # `init-db` creates the tables and the default administrator, `seed-demo`
-        # adds the professors, students, classes and the demo evaluation.
-        for command in ("init-db", "seed-demo"):
-            result = app.test_cli_runner().invoke(args=[command])
-            assert result.exit_code == 0, result.output
+        # `init-db` creates the tables and the default administrator;
+        # `seed-demo --with-answers` adds the professors, students, classes, the
+        # demo evaluation and the answered classes the result pages draw.
+        result = app.test_cli_runner().invoke(args=["init-db"])
+        assert result.exit_code == 0, result.output
+        result = app.test_cli_runner().invoke(args=["seed-demo", "--with-answers"])
+        assert result.exit_code == 0, result.output
         _add_pending_registration()
+        PROFESSOR_RESULT_PATH = _professor_result_path()
     server = make_server("127.0.0.1", 0, app, threaded=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -268,7 +303,12 @@ def role_pages():
                 "/admin/question-sets/new",
             ],
         ),
-        "professor": ("9001", DEMO_PASSWORD, ["/professor", "/professor/classes"]),
+        "professor": (
+            "9001",
+            DEMO_PASSWORD,
+            ["/professor", "/professor/classes", "/professor/results"]
+            + ([PROFESSOR_RESULT_PATH] if PROFESSOR_RESULT_PATH else []),
+        ),
         "student": (
             "40008",
             DEMO_PASSWORD,
@@ -332,7 +372,7 @@ def test_list_rows_become_minimal_rows_or_cards_on_a_phone(live_server, browser,
     checked = 0
     try:
         for path in pages:
-            if path not in LIST_PAGES:
+            if path not in list_pages():
                 continue
             page.set_viewport_size({"width": 360, "height": 780})
             page.goto(f"{live_server}{path}")
@@ -390,7 +430,7 @@ def test_lists_are_real_tables_again_on_a_desktop(live_server, browser, role):
     SHOTS.mkdir(parents=True, exist_ok=True)
     try:
         for path in pages:
-            if path not in LIST_PAGES:
+            if path not in list_pages():
                 continue
             page.set_viewport_size({"width": 1280, "height": 900})
             page.goto(f"{live_server}{path}")
@@ -404,9 +444,13 @@ def test_lists_are_real_tables_again_on_a_desktop(live_server, browser, role):
             assert state["titleLabel"] == "none", (
                 f"{role} {path}: column headers are used instead of labels"
             )
+            # The widest list on the page: a grouped page holds one table per
+            # group, so the rule is checked per table, not summed.
             columns = page.evaluate(
-                "() => Array.from(document.querySelectorAll('.table-wrap thead th'))"
-                ".filter((th) => th.getBoundingClientRect().width > 0).length"
+                "() => Math.max(0, ...Array.from("
+                "document.querySelectorAll('.table-wrap table')).map((table) =>"
+                " Array.from(table.tHead ? table.tHead.rows[0].cells : [])"
+                ".filter((cell) => cell.getBoundingClientRect().width > 0).length))"
             )
             assert 0 < columns <= 5, f"{role} {path}: {columns} visible columns at 1280px"
             page.screenshot(
@@ -569,6 +613,7 @@ def test_one_font_family_everywhere_and_latin_digits(live_server, browser):
 HIGHLIGHT_TARGETS = (
     ("/admin", ".stat-tile-accent"),
     ("/admin/semesters", "tr.is-active-row"),
+    ("/admin/semesters", "tr.is-inactive-row"),
     ("/admin/departments", "tr.is-inactive-row"),
     ("/admin/courses", "tr.is-inactive-row"),
     ("/admin/classes", "tr.is-inactive-row"),
@@ -704,8 +749,8 @@ HIGHLIGHT_PROBE = r"""
     const r = cell.getBoundingClientRect();
     const top = parseFloat(cellStyle.borderTopWidth) || 0;
     const bottom = parseFloat(cellStyle.borderBottomWidth) || 0;
-    if (top) addBox({ left: r.left, right: r.right, top: r.top, bottom: r.top + top }, 0);
-    if (bottom) addBox({ left: r.left, right: r.right, top: r.bottom - bottom, bottom: r.bottom }, 0);
+    if (top) addBox({ left: r.left, right: r.right, top: r.top, bottom: r.top + top }, 1);
+    if (bottom) addBox({ left: r.left, right: r.right, top: r.bottom - bottom, bottom: r.bottom }, 1);
   }
   const paintedAt = (x, y) => painted.some((b) => x >= b.l && x <= b.r && y >= b.t && y <= b.b);
   const inner = { l: rect.left + 4, t: rect.top + 4, r: rect.right - 4, b: rect.bottom - 4 };
@@ -892,4 +937,97 @@ def test_row_state_colour_paints_one_container(live_server, browser, state):
     if state == "hover":
         assert tinted, "the pointer never produced a hover tint to check"
     assert not report, "\n".join(report)
+
+
+
+# ---------------------------------------------------------------------------
+# Professor result pages: the charts really draw and a row opens its class
+# ---------------------------------------------------------------------------
+
+CANVAS_STATE = """
+() => Array.from(document.querySelectorAll('canvas[data-chart]')).map((canvas) => {
+  const chart = window.Chart && window.Chart.getChart(canvas);
+  const box = canvas.getBoundingClientRect();
+  const context = canvas.getContext('2d');
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  let painted = 0;
+  for (let index = 3; index < pixels.length; index += 4) {
+    if (pixels[index] > 0) painted += 1;
+  }
+  const total = canvas.width * canvas.height || 1;
+  return {
+    type: canvas.dataset.chart,
+    hasChart: Boolean(chart),
+    rendered: canvas.dataset.chartRendered || '',
+    width: Math.round(box.width),
+    height: Math.round(box.height),
+    paintedShare: Number((painted / total).toFixed(3)),
+    font: chart ? String(chart.options.font.family) : '',
+    label: canvas.getAttribute('aria-label') || '',
+  };
+})
+"""
+
+
+def test_result_charts_draw_their_data_and_a_row_opens_the_class_page(
+    live_server, browser
+):
+    """Both charts paint pixels with the UI font, and the trend chart appears
+    on the list; a click anywhere on a class row opens its result page."""
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = sign_in(context, live_server, "9001", DEMO_PASSWORD)
+    try:
+        page.goto(f"{live_server}{PROFESSOR_RESULT_PATH}")
+        page.wait_for_timeout(900)
+        charts = page.evaluate(CANVAS_STATE)
+        assert {chart["type"] for chart in charts} == {"doughnut", "questions"}, charts
+        for chart in charts:
+            assert chart["hasChart"], f"{chart['type']}: no Chart.js instance"
+            assert chart["rendered"] == "true", chart
+            # A blank canvas paints no pixel at all; a drawn chart paints plenty.
+            assert chart["paintedShare"] > 0.02, chart
+            assert chart["font"].startswith("Vazirmatn"), chart
+            assert chart["label"], f"{chart['type']}: no aria-label"
+            assert 180 <= chart["height"] <= 340, chart
+            assert chart["width"] >= 280, chart
+
+        page.goto(f"{live_server}/professor/results?semester=all")
+        page.wait_for_timeout(900)
+        trend = page.evaluate(CANVAS_STATE)
+        assert [chart["type"] for chart in trend] == ["trend"], trend
+        assert trend[0]["hasChart"] and trend[0]["paintedShare"] > 0.02, trend[0]
+
+        # The live list re-renders the fragment (and its trend chart) in place.
+        page.select_option("#semester", "all")
+        page.fill("#q", "COMP101")
+        page.wait_for_timeout(900)
+        trend = page.evaluate(CANVAS_STATE)
+        assert [chart["type"] for chart in trend] == ["trend"], trend
+        assert trend[0]["hasChart"] and trend[0]["paintedShare"] > 0.02, trend[0]
+
+        # Clicking the middle of a class row opens that class's result page.
+        page.goto(f"{live_server}/professor/results?semester=all")
+        page.wait_for_timeout(300)
+        row = page.locator(".table-wrap tbody tr:has(a.row-link)").first
+        href = row.locator("a.row-link").first.get_attribute("href")
+        assert href and "/professor/results/" in href
+        row.scroll_into_view_if_needed()
+        page.wait_for_timeout(200)
+        meta = row.locator('td[data-mobile="meta"]').bounding_box()
+        page.mouse.click(
+            meta["x"] + meta["width"] / 2, meta["y"] + meta["height"] / 2
+        )
+        page.wait_for_url(lambda url: url.endswith(href), timeout=10000)
+        assert "/professor/results/" in page.url
+
+        # The same page on a phone: no page and no inner box scrolls sideways.
+        for width in WIDTHS:
+            page.set_viewport_size({"width": width, "height": 900})
+            page.wait_for_timeout(120)
+            result = page.evaluate(MEASURE)
+            assert not result["overflowing"], (width, result["overflowing"])
+            assert not result["scrollers"], (width, result["scrollers"])
+            assert result["scrollWidth"] <= result["vw"], width
+    finally:
+        context.close()
 

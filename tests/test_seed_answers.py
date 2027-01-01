@@ -186,3 +186,31 @@ def test_professor_averages_and_the_past_semester_feed_the_trend(app):
         "نیم‌سال دوم 1404-1405",
     ]
 
+
+def test_a_second_run_adds_nothing_and_prints_no_new_counts(app):
+    """Values documented in README: 44 submissions, 220 answers, 10 classes."""
+    cli = app.test_cli_runner()
+    first = _seed(cli, "--with-answers")
+    # Eight of the nine classes get sheets; the scheduled one gets none.
+    assert first.output.count(" new") == 8
+    before = _counts()
+    assert before == {
+        "submissions": 44,
+        "answers": 220,
+        "participation": 44,
+        "evaluations": 9,
+        "classes": 10,
+        "semesters": 2,
+    }
+
+    second = _seed(cli, "--with-answers")
+    assert _counts() == before
+    assert "new" not in second.output
+    # Every line of the second run still reports its class and its score.
+    assert second.output.count("submissions,") == first.output.count("submissions,")
+
+    # The plain command after the answer dataset changes nothing either.
+    plain = _seed(cli)
+    assert _counts() == before
+    assert "Demo answers:" not in plain.output
+
