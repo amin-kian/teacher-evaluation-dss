@@ -2,6 +2,7 @@
 
 import re
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from werkzeug.security import generate_password_hash
@@ -26,6 +27,7 @@ from app.models import (
 )
 from app.services import evaluations as evaluation_service
 from app.services import question_sets as question_set_service
+from app.services import scoring
 from app.services.errors import ServiceError
 from app.services.semesters import parse_jalali_date
 from app.utils.search import normalize_label
@@ -635,12 +637,12 @@ def test_participation_is_unique_per_student_and_stores_no_submission():
 
     columns = {column.name for column in EvaluationParticipation.__table__.columns}
     assert columns == {"id", "class_evaluation_id", "student_id"}
-    summary = evaluation_service.results(evaluation, now=NOW)
+    summary = scoring.class_result(evaluation, now=NOW)
     assert (summary["submissions"], summary["participants"]) == (0, 1)
 
 
 # ---------------------------------------------------------------------------
-# Results aggregation
+# Results aggregation: the rule the whole application follows
 # ---------------------------------------------------------------------------
 
 
@@ -649,25 +651,40 @@ def test_results_stay_hidden_until_three_anonymous_submissions():
 
     submit(evaluation, question_set, score=4)
     submit(evaluation, question_set, score=4)
-    hidden = evaluation_service.results(evaluation, now=NOW)
+    hidden = scoring.class_result(evaluation, now=NOW)
     assert hidden["submissions"] == 2
     assert hidden["visible"] is False
     assert hidden["minimum"] == 3
 
     submit(evaluation, question_set, score=1)
-    shown = evaluation_service.results(evaluation, now=NOW)
+    shown = scoring.class_result(evaluation, now=NOW)
     assert shown["visible"] is True
     assert shown["state"] == "CLOSED"
     assert shown["participants"] == 0
     assert len(shown["questions"]) == 2
     for question in shown["questions"]:
         assert question["count"] == 3
-        assert question["average"] == 3.0
-    assert shown["average"] == 3.0
+        assert question["average"] == Decimal("3.00")
+    assert shown["average"] == Decimal("3.00")
 
 
-def test_results_only_aggregate_questions_that_got_answers():
+def test_open_evaluation_hides_its_numbers_even_with_three_answers():
     evaluation, _, question_set = add_evaluation(status="OPEN", state="open")
+    for score in (4, 4, 4):
+        submit(evaluation, question_set, score=score)
+
+    hidden = scoring.class_result(evaluation, now=NOW)
+    assert hidden["state"] == "OPEN"
+    assert hidden["submissions"] == 3
+    assert hidden["visible"] is False
+    assert hidden["hidden_reason"] == scoring.HIDDEN_OPEN
+    assert hidden["average"] is None
+    assert all(question["average"] is None for question in hidden["questions"])
+    assert all(row["count"] == 0 for row in hidden["distribution"])
+
+
+def test_scoring_averages_only_the_answers_each_question_received():
+    evaluation, _, question_set = add_evaluation(status="CLOSED", state="open")
     detail = question_set_service.question_set_detail(question_set.id)
     first_question, first_options = detail[1][0]
     second_question, _ = detail[1][1]
@@ -687,12 +704,19 @@ def test_results_only_aggregate_questions_that_got_answers():
         )
     db.session.commit()
 
-    summary = evaluation_service.results(evaluation, now=NOW)
-    assert [question["id"] for question in summary["questions"]] == [first_question.id]
-    assert summary["questions"][0]["average"] == 2.0
-    assert summary["average"] == 2.0
+    summary = scoring.class_result(evaluation, now=NOW)
+    # Every active question is listed, in order; the unanswered one has no
+    # average and no count instead of inheriting the answered one's numbers.
+    assert [question["id"] for question in summary["questions"]] == [
+        first_question.id,
+        second_question.id,
+    ]
+    assert summary["questions"][0]["average"] == Decimal("2.00")
+    assert summary["questions"][0]["count"] == 3
+    assert summary["questions"][1]["average"] is None
+    assert summary["questions"][1]["count"] == 0
+    assert summary["average"] == Decimal("2.00")
     assert summary["submissions"] == 3
-    assert second_question.id != first_question.id
 
 
 # ---------------------------------------------------------------------------
@@ -1233,7 +1257,7 @@ def test_open_close_routes_flash_and_refresh_detail_state(client, admin):
 
 def test_detail_hides_averages_below_three_submissions(client, admin):
     evaluation, _, question_set = add_evaluation(
-        question_set=add_set(title="نتیجه", version="نسخه ۲")
+        question_set=add_set(title="نتیجه", version="نسخه ۲"), status="CLOSED"
     )
     login_admin(client)
     for score in (4, 4):
@@ -1247,6 +1271,25 @@ def test_detail_hides_averages_below_three_submissions(client, admin):
     assert "data-overall-average" in shown
     assert "data-results-hidden" not in shown
     assert "data-question-average" in shown
+    # The band travels with the score, and the panel repeats the anonymity note.
+    assert "خوب" in shown
+    assert "پاسخ‌ها بی‌نام ثبت می‌شوند" in shown
+
+
+def test_detail_hides_every_number_while_the_evaluation_is_still_open(client, admin):
+    evaluation, _, question_set = add_live_evaluation(status="OPEN")
+    login_admin(client)
+    for score in (4, 3, 2):
+        submit(evaluation, question_set, score=score, now=utc_now_naive())
+
+    page = client.get(f"/admin/evaluations/{evaluation.id}").get_data(as_text=True)
+    assert "data-results-hidden" in page
+    assert scoring.HIDDEN_OPEN in page
+    assert "data-overall-average" not in page
+    assert "data-question-average" not in page
+    assert "درصد مشارکت" not in page
+    # The count of answers is not a result, so it may still be shown.
+    assert "پاسخ‌های ثبت‌شده تا این لحظه" in page
 
 
 def test_evaluation_routes_require_admin(app, client, admin):

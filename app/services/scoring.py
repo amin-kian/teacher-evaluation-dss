@@ -12,9 +12,10 @@ Rules (see SPEC.md «Evaluations and scoring»):
 * The scale is fixed: weak = 1, average = 2, good = 3, excellent = 4.
 * Every question has equal weight, so the class average is the mean score of
   all answers (each complete sheet answers every active question once).
-* A class result is only shown once it has at least
-  ``MIN_RESULTS_SUBMISSIONS`` (3) anonymous submissions — the same threshold
-  and wording the evaluation detail panel already uses.
+* A class result is only shown once the evaluation is ``CLOSED`` (effective
+  state) **and** has at least ``MIN_RESULTS_SUBMISSIONS`` (3) anonymous
+  submissions — the same rule for every role. Before that the payload carries no
+  number at all and ``hidden_reason`` explains why.
 * A professor's score is the weighted mean of the visible class averages, each
   class weighted by its number of submissions.
 
@@ -54,6 +55,24 @@ BAND_LABELS = {
     "good": "خوب",
     "excellent": "عالی",
 }
+
+# Badge variant of each band, so a score and its band read the same everywhere.
+BAND_BADGES = {
+    "weak": "REJECTED",
+    "average": "PENDING",
+    "good": "ACTIVE",
+    "excellent": "ACTIVE",
+}
+
+# The two reasons a result is still hidden before its window has ended. The third
+# one — «fewer than 3 submissions» — is built with the count in
+# :func:`_hidden_reason`.
+HIDDEN_SCHEDULED = (
+    "این ارزشیابی هنوز آغاز نشده است؛ نتایج پس از پایان مهلت پاسخ‌دهی نمایش داده می‌شود."
+)
+HIDDEN_OPEN = (
+    "این ارزشیابی هنوز باز است؛ نتایج پس از پایان مهلت پاسخ‌دهی نمایش داده می‌شود."
+)
 
 # The four-point scale is fixed; every distribution always lists all four rows.
 SCORE_LABELS = {1: "ضعیف", 2: "متوسط", 3: "خوب", 4: "عالی"}
@@ -195,6 +214,14 @@ def _participant_count(evaluation_id) -> int:
 # ---------------------------------------------------------------------------
 
 
+def _zero_distribution(distribution) -> list[dict]:
+    """The same four rows with no counts: the shape stays, the numbers go."""
+    return [
+        {**row, "count": 0, "percent": 0}
+        for row in distribution
+    ]
+
+
 def class_result(evaluation, *, now=None) -> dict:
     """Full scoring view of one class evaluation.
 
@@ -203,9 +230,14 @@ def class_result(evaluation, *, now=None) -> dict:
     its own average, band, count and distribution, and the participation
     percentage (participants ÷ active students, capped at 100).
 
-    ``visible`` is ``True`` only once the class has reached
-    ``MIN_RESULTS_SUBMISSIONS`` submissions; otherwise ``hidden_reason``
-    carries the same message the evaluation panel shows.
+    ``visible`` is ``True`` only once the evaluation is ``CLOSED`` (effective
+    state) **and** has at least ``MIN_RESULTS_SUBMISSIONS`` submissions — the
+    same rule for every role, the administrator included. Until then no number
+    leaves this function: the averages stay ``None``, the counts and
+    percentages stay ``0`` and ``hidden_reason`` carries the message that
+    explains why (not started, still open, or fewer than three answers). The
+    counts ``submissions``, ``participants`` and ``enrolled`` are always
+    available, so «N از M دانشجو» can be shown at any time.
     """
     question_set_id = evaluation.question_set_id
     option_scores = _option_scores(question_set_id)
@@ -213,24 +245,23 @@ def class_result(evaluation, *, now=None) -> dict:
 
     submissions = _submission_count(evaluation.id)
     participants = _participant_count(evaluation.id)
+    state = evaluation_service.effective_state(evaluation, now)
+    visible = state == evaluation_service.CLOSED and submissions >= MIN_RESULTS_SUBMISSIONS
 
     overall_distribution = _distribution(option_scores, counts)
     overall = _mean(overall_distribution)
-    band_key, band_label = band_of(overall)
 
     questions = []
     for question in _question_rows(question_set_id):
         distribution = _distribution(option_scores, counts, question.id)
-        average = _mean(distribution)
-        question_band_key, question_band_label = band_of(average)
         questions.append(
             {
                 "id": question.id,
                 "text": question.text,
-                "average": average,
+                "average": _mean(distribution),
                 "count": sum(row["count"] for row in distribution),
-                "band_key": question_band_key,
-                "band_label": question_band_label,
+                "band_key": "",
+                "band_label": "",
                 "distribution": distribution,
             }
         )
@@ -238,10 +269,24 @@ def class_result(evaluation, *, now=None) -> dict:
     enrolled = active_student_count(evaluation.class_offering_id)
     participation = min(percent(participants, enrolled), 100)
 
-    visible = submissions >= MIN_RESULTS_SUBMISSIONS
+    if not visible:
+        overall = None
+        participation = None
+        overall_distribution = _zero_distribution(overall_distribution)
+        for row in questions:
+            row["average"] = None
+            row["count"] = 0
+            row["band_key"] = ""
+            row["band_label"] = ""
+            row["distribution"] = _zero_distribution(row["distribution"])
+
+    band_key, band_label = band_of(overall)
+    for row in questions:
+        row["band_key"], row["band_label"] = band_of(row["average"])
+
     return {
         "evaluation": evaluation,
-        "state": evaluation_service.effective_state(evaluation, now),
+        "state": state,
         "submissions": submissions,
         "participants": participants,
         "enrolled": enrolled,
@@ -251,14 +296,19 @@ def class_result(evaluation, *, now=None) -> dict:
         "average": overall,
         "band_key": band_key,
         "band_label": band_label,
-        "hidden_reason": None if visible else _hidden_reason(submissions),
+        "band_badge": BAND_BADGES.get(band_key, ""),
+        "hidden_reason": None if visible else _hidden_reason(state, submissions),
         "questions": questions,
         "distribution": overall_distribution,
     }
 
 
-def _hidden_reason(submissions: int) -> str:
-    """Same wording as the evaluation panel: the threshold and the count."""
+def _hidden_reason(state, submissions: int) -> str:
+    """Why no number is shown yet: not started, still open, or too few answers."""
+    if state == evaluation_service.SCHEDULED:
+        return HIDDEN_SCHEDULED
+    if state == evaluation_service.OPEN:
+        return HIDDEN_OPEN
     return (
         f"نتایج تنها پس از ثبت حداقل {MIN_RESULTS_SUBMISSIONS} پاسخ نمایش داده می‌شود. "
         f"اکنون {submissions} پاسخ ثبت شده است."
@@ -317,6 +367,7 @@ def professor_score(professor_id, *, semester_id=None, now=None) -> dict | None:
         "average": average,
         "band_key": band_key,
         "band_label": band_label,
+        "band_badge": BAND_BADGES.get(band_key, ""),
         "weighted_total": weighted_total,
         "weight": weight,
         "classes": classes,

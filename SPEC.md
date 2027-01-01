@@ -12,8 +12,9 @@
 - A student may evaluate each class once. A final submission cannot be edited.
 - Evaluation participation (who took part) and evaluation submissions/answers (what was answered) have no link between them. Submissions do not contain a student ID and store only a date, not a time.
 - Answer sheets and their answers use random UUID text keys (`uuid4().hex`) in `WITHOUT ROWID` tables, so neither the primary key nor the physical row order reveals when a sheet arrived or in which order sheets were stored. The stored date is the Asia/Tehran calendar date.
-- A class result is shown only when it has at least 3 submissions.
-- A professor's score is the weighted average of class averages, with each class weighted by its number of submissions.
+- A class result is shown only when the evaluation is `CLOSED` (effective state) and has at least 3 submissions — the same rule for every role, the administrator included. Until then no number of any kind (average, distribution, chart data, participation percentage) may appear in the HTML or in a JSON payload; the counts «N از M دانشجو» may be shown at any time. The reason is always one of three messages: not started yet, still open (results appear after the deadline), or closed with fewer than 3 answers (the anonymity message with N).
+- Every average, distribution, percentage and band is computed in `app/services/scoring.py`; `func.avg`, `statistics.mean` and manual sums or means over answer scores appear in no other module. The engine publishes the visibility rule (`visible`, `hidden_reason`) so no page can render a number the rule hides.
+- A professor's score is the weighted average of class averages, with each class weighted by its number of submissions; only closed classes with at least 3 submissions contribute.
 
 ## Student answering
 - A student sees only the evaluations of classes where they have an active enrollment, listed with live search, derived-state, answered/unanswered and semester filters (active semester by default, with an all-semesters option) and pagination at 15 per page. Accounts without a student profile get an empty state. The navigation badge shows the count of open, still unanswered evaluations.

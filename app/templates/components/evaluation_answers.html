@@ -1,24 +1,40 @@
-{# Results of one evaluation. `results` is the aggregate from the service:
-   averages are only shown once `minimum` anonymous submissions exist. #}
+{# Results of one evaluation. `scoring` is ``scoring.class_result(...)``: the one
+   place where averages, distributions and percentages are computed. It hides
+   every number until the evaluation is CLOSED and has three submissions, so
+   this panel only prints what the engine exposes. #}
+{% from 'components/badge.html' import badge %}
 <section class="card" data-results-panel>
   <h2>نتایج</h2>
-  {% if results.visible %}
+  {% if scoring.visible %}
   <dl class="meta-grid">
-    <div><dt>میانگین کل (مقیاس 1 تا 4)</dt><dd data-overall-average>{{ results.average if results.average is not none else '—' }}</dd></div>
-    <div><dt>تعداد پاسخ‌ها</dt><dd>{{ results.submissions }}</dd></div>
-    <div><dt>دانشجویان شرکت‌کننده</dt><dd>{{ results.participants }}</dd></div>
+    <div><dt>میانگین کل (مقیاس 1 تا 4)</dt><dd><bdi class="ltr" dir="ltr" data-overall-average>{{ scoring.average }}</bdi> {{ badge(scoring.band_label, scoring.band_badge) }}</dd></div>
+    <div><dt>تعداد پاسخ‌ها</dt><dd>{{ scoring.submissions }}</dd></div>
+    <div><dt>دانشجویان شرکت‌کننده</dt><dd>{{ scoring.participants }} از {{ scoring.enrolled }}</dd></div>
+    <div><dt>درصد مشارکت</dt><dd><bdi class="ltr" dir="ltr">{{ scoring.participation }}%</bdi></dd></div>
   </dl>
+  <h3>توزیع پاسخ‌ها</h3>
+  <div class="table-wrap"><table data-pattern="list"><thead><tr><th>گزینه</th><th>تعداد</th><th>درصد</th></tr></thead><tbody>
+  {% for row in scoring.distribution %}
+  <tr>
+    <td data-mobile="title" data-label="گزینه"><span dir="auto">{{ row.label }}</span> (<bdi class="ltr" dir="ltr">{{ row.score }}</bdi>)</td>
+    <td data-mobile="subtitle" data-label="تعداد"><span class="ltr" dir="ltr">{{ row.count }}</span></td>
+    <td data-mobile="meta" data-label="درصد"><span class="ltr" dir="ltr">{{ row.percent }}%</span></td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  <h3>میانگین هر سؤال</h3>
   <div class="table-wrap"><table data-pattern="list"><thead><tr><th>سؤال</th><th>میانگین</th><th>تعداد پاسخ</th></tr></thead><tbody>
-  {% for question in results.questions %}
+  {% for question in scoring.questions %}
   <tr>
     <td data-mobile="title" data-label="سؤال"><span dir="auto">{{ question.text }}</span></td>
-    <td data-mobile="subtitle" data-label="میانگین" data-question-average>{{ question.average if question.average is not none else '—' }}</td>
+    <td data-mobile="subtitle" data-label="میانگین" data-question-average><bdi class="ltr" dir="ltr">{{ question.average if question.average is not none else '—' }}</bdi> {% if question.band_label %}{{ badge(question.band_label, question.band_badge) }}{% endif %}</td>
     <td data-mobile="meta" data-label="تعداد پاسخ">{{ question.count }}</td>
   </tr>
   {% endfor %}
   </tbody></table></div>
   <p class="muted">پاسخ‌ها بی‌نام ثبت می‌شوند؛ هیچ شناسه‌ای پاسخ‌ها را به دانشجو مرتبط نمی‌کند و تاریخ ثبت تنها روز پاسخ‌دهی است.</p>
   {% else %}
-  <p class="muted" data-results-hidden>نتایج تنها پس از ثبت حداقل {{ results.minimum }} پاسخ نمایش داده می‌شود. اکنون {{ results.submissions }} پاسخ ثبت شده است.</p>
+  <p class="muted" data-results-hidden>{{ scoring.hidden_reason }}</p>
+  <p class="muted">پاسخ‌های ثبت‌شده تا این لحظه: <span class="ltr" dir="ltr">{{ scoring.submissions }}</span></p>
   {% endif %}
 </section>

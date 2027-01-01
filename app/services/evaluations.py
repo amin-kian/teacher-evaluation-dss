@@ -613,72 +613,10 @@ def submit_evaluation(evaluation, student_id, answers, *, now=None):
 # ---------------------------------------------------------------------------
 # Results
 # ---------------------------------------------------------------------------
-
-
-def _score_rows(evaluation_id):
-    return (
-        db.session.query(
-            Questions.id.label("question_id"),
-            Questions.text.label("text"),
-            func.avg(AnswerOptions.score).label("average"),
-            func.count(Answers.id).label("answer_count"),
-        )
-        .join(Answers, Answers.question_id == Questions.id)
-        .join(AnswerOptions, Answers.answer_option_id == AnswerOptions.id)
-        .join(
-            EvaluationSubmissions, Answers.submission_id == EvaluationSubmissions.id
-        )
-        .filter(EvaluationSubmissions.class_evaluation_id == evaluation_id)
-        .group_by(Questions.id, Questions.text, Questions.display_order)
-        .order_by(Questions.display_order.asc(), Questions.id.asc())
-        .all()
-    )
-
-
-def _counts(evaluation_id):
-    submissions = (
-        db.session.query(func.count(EvaluationSubmissions.id))
-        .filter(EvaluationSubmissions.class_evaluation_id == evaluation_id)
-        .scalar()
-        or 0
-    )
-    participants = (
-        db.session.query(func.count(EvaluationParticipation.id))
-        .filter(EvaluationParticipation.class_evaluation_id == evaluation_id)
-        .scalar()
-        or 0
-    )
-    return submissions, participants
-
-
-def results(evaluation, *, now=None):
-    """Aggregate anonymous answers; averages stay hidden below the threshold."""
-    submissions, participants = _counts(evaluation.id)
-    questions = [
-        {
-            "id": row.question_id,
-            "text": row.text,
-            "average": round(float(row.average), 2) if row.average is not None else None,
-            "count": row.answer_count,
-        }
-        for row in _score_rows(evaluation.id)
-    ]
-    weighted_total = sum(
-        question["average"] * question["count"]
-        for question in questions
-        if question["average"] is not None
-    )
-    answer_count = sum(question["count"] for question in questions)
-    return {
-        "evaluation": evaluation,
-        "state": effective_state(evaluation, now),
-        "submissions": submissions,
-        "participants": participants,
-        "minimum": MIN_RESULTS_SUBMISSIONS,
-        "visible": submissions >= MIN_RESULTS_SUBMISSIONS,
-        "average": round(weighted_total / answer_count, 2) if answer_count else None,
-        "questions": questions,
-    }
+# Every average, distribution, percentage and band is computed in
+# ``app/services/scoring.py``. An evaluation's numbers are only visible once it
+# is CLOSED and has at least MIN_RESULTS_SUBMISSIONS submissions, and that rule
+# lives in the engine, so no page can show a number the rule hides.
 
 
 # ---------------------------------------------------------------------------
@@ -814,6 +752,8 @@ def row_view(row, *, now=None):
 
 
 def evaluation_detail(evaluation_id, *, now=None):
+    from app.services import scoring
+
     row = (
         _evaluation_base_query()
         .filter(ClassEvaluations.id == evaluation_id)
@@ -823,7 +763,7 @@ def evaluation_detail(evaluation_id, *, now=None):
         return None
     detail = row_view(row, now=now)
     detail["can_change_question_set"] = detail["submissions"] == 0
-    detail["results"] = results(detail["evaluation"], now=now)
+    detail["scoring"] = scoring.class_result(detail["evaluation"], now=now)
     return detail
 
 
@@ -1075,40 +1015,8 @@ def classes_without_evaluation():
 
 
 # ---------------------------------------------------------------------------
-# Professor score and dashboard providers
+# Dashboard providers
 # ---------------------------------------------------------------------------
-
-
-def professor_weighted_average(professor_id, *, semester_id=None, now=None):
-    """Weighted mean of class scores, weighted by each class's submissions.
-
-    Classes that have not reached the minimum number of submissions do not
-    contribute, so a single response can never move a professor's score.
-    """
-    evaluation_ids = (
-        db.session.query(ClassEvaluations.id)
-        .join(ClassOfferings, ClassEvaluations.class_offering_id == ClassOfferings.id)
-        .filter(
-            ClassOfferings.professor_id == professor_id,
-            ClassEvaluations.status.in_((OPEN, CLOSED)),
-        )
-    )
-    if semester_id is not None:
-        evaluation_ids = evaluation_ids.filter(
-            ClassOfferings.semester_id == semester_id
-        )
-    weighted_total = 0.0
-    weight = 0
-    for (evaluation_id,) in evaluation_ids.all():
-        evaluation = db.session.get(ClassEvaluations, evaluation_id)
-        aggregate = results(evaluation, now=now)
-        if not aggregate["visible"] or aggregate["average"] is None:
-            continue
-        weighted_total += aggregate["average"] * aggregate["submissions"]
-        weight += aggregate["submissions"]
-    if not weight:
-        return None
-    return round(weighted_total / weight, 2)
 
 
 def open_evaluations_count(*, now=None):

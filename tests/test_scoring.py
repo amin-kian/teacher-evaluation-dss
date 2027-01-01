@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from werkzeug.security import generate_password_hash
@@ -139,7 +140,8 @@ def _question_set(questions=2):
     return question_set
 
 
-def _evaluation(offering, question_set, *, state="open"):
+def _evaluation(offering, question_set, *, state="closed"):
+    """One evaluation; ``closed`` by default, because results only show then."""
     if state == "open":
         opens_at, closes_at = NOW - timedelta(days=1), NOW + timedelta(days=5)
     elif state == "scheduled":
@@ -366,11 +368,73 @@ def test_class_result_reports_the_derived_state():
     semester = _semester()
     offering = _offering(_professor(), semester)
     question_set = _question_set(questions=2)
-    evaluation = _evaluation(offering, question_set)
+    evaluation = _evaluation(offering, question_set, state="open")
 
     assert scoring.class_result(evaluation, now=NOW)["state"] == "OPEN"
     after = NOW + timedelta(days=10)
     assert scoring.class_result(evaluation, now=after)["state"] == "CLOSED"
+
+
+def test_class_result_hides_every_number_until_closed_with_three_answers():
+    semester = _semester()
+    offering = _offering(_professor(), semester)
+    question_set = _question_set(questions=2)
+
+    scheduled = _evaluation(offering, question_set, state="scheduled")
+    _submit(scheduled, question_set.id, [4, 4])
+    _submit(scheduled, question_set.id, [4, 4])
+    _submit(scheduled, question_set.id, [4, 4])
+    waiting = scoring.class_result(scheduled, now=NOW)
+    assert waiting["visible"] is False
+    assert waiting["hidden_reason"] == scoring.HIDDEN_SCHEDULED
+    assert waiting["average"] is None
+    assert waiting["participation"] is None
+    assert [row["count"] for row in waiting["distribution"]] == [0, 0, 0, 0]
+    assert all(row["average"] is None for row in waiting["questions"])
+    assert all(row["count"] == 0 for row in waiting["questions"])
+
+    # The same three answers while the window is still open: still no number —
+    # the rule is the same for the administrator as for everybody else.
+    second_professor = _professor("9002")
+    open_evaluation = _evaluation(
+        _offering(second_professor, semester, course_code="COMP102"),
+        question_set,
+        state="open",
+    )
+    for scores in ([4, 2], [4, 2], [4, 2]):
+        _submit(open_evaluation, question_set.id, scores)
+    running = scoring.class_result(open_evaluation, now=NOW)
+    assert running["state"] == "OPEN"
+    assert running["submissions"] == 3
+    assert running["visible"] is False
+    assert running["hidden_reason"] == scoring.HIDDEN_OPEN
+    assert running["average"] is None
+    assert running["participation"] is None
+    assert all(row["count"] == 0 for row in running["questions"])
+    assert all(row["percent"] == 0 for row in running["distribution"])
+
+    # Closed with only two answers: the anonymity message keeps the count.
+    few = _evaluation(
+        _offering(second_professor, semester, course_code="COMP103"),
+        question_set,
+    )
+    _submit(few, question_set.id, [4, 4])
+    _submit(few, question_set.id, [4, 4])
+    anonymous = scoring.class_result(few, now=NOW)
+    assert anonymous["visible"] is False
+    assert anonymous["hidden_reason"] == (
+        "نتایج تنها پس از ثبت حداقل 3 پاسخ نمایش داده می‌شود. اکنون 2 پاسخ ثبت شده است."
+    )
+    assert anonymous["average"] is None
+
+    # Closed with three answers: the numbers appear.
+    _submit(few, question_set.id, [4, 4])
+    shown = scoring.class_result(few, now=NOW)
+    assert shown["visible"] is True
+    assert shown["hidden_reason"] is None
+    assert shown["average"] == Decimal("4.00")
+    assert shown["band_badge"] == "ACTIVE"
+    assert [row["count"] for row in shown["distribution"]] == [0, 0, 0, 6]
 
 
 # ---------------------------------------------------------------------------
@@ -496,3 +560,54 @@ def test_professor_results_trend_needs_two_visible_classes_per_semester():
     assert point["average"] == Decimal("3.50")
     assert results["eligible_classes"] == 2
     assert results["total_submissions"] == 6
+
+
+# ---------------------------------------------------------------------------
+# One computation path: no average lives outside this module
+# ---------------------------------------------------------------------------
+
+APP_ROOT = Path(__file__).resolve().parent.parent / "app"
+
+
+def _python_sources():
+    return sorted(APP_ROOT.rglob("*.py"))
+
+
+def test_no_module_computes_an_average_of_answers_but_the_engine():
+    """``func.avg``, ``statistics`` and weighted sums exist only in scoring.py."""
+    forbidden = ("func.avg", "statistics", "weighted_total", "average *", "/ weight")
+    offenders = []
+    for path in _python_sources():
+        if path.name == "scoring.py" and path.parent.name == "services":
+            continue
+        text = path.read_text(encoding="utf-8")
+        for pattern in forbidden:
+            if pattern in text:
+                offenders.append(f"{path.relative_to(APP_ROOT)}: {pattern}")
+    assert not offenders, offenders
+
+
+def test_the_legacy_float_aggregation_is_gone():
+    evaluations = (APP_ROOT / "services" / "evaluations.py").read_text(encoding="utf-8")
+    assert "def results(" not in evaluations
+    assert "def professor_weighted_average(" not in evaluations
+    assert "_score_rows" not in evaluations
+    assert "AnswerOptions.score" not in evaluations
+    # The one place that reads a score is the engine.
+    engine = (APP_ROOT / "services" / "scoring.py").read_text(encoding="utf-8")
+    assert "AnswerOptions.score" in engine
+    assert "from decimal import ROUND_HALF_UP, Decimal" in engine
+    assert "QUANT = Decimal(\"0.01\")" in engine
+
+
+def test_the_admin_results_panel_reads_the_engine_not_its_own_numbers():
+    template = (
+        APP_ROOT / "templates" / "components" / "evaluation_answers.html"
+    ).read_text(encoding="utf-8")
+    assert "scoring.visible" in template
+    assert "scoring.hidden_reason" in template
+    assert "scoring.distribution" in template
+    assert "results.average" not in template
+    assert "results.visible" not in template
+    detail = (APP_ROOT / "services" / "evaluations.py").read_text(encoding="utf-8")
+    assert 'detail["scoring"] = scoring.class_result' in detail
