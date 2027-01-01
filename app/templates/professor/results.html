@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/live_list.html' import live_list_form %}
+{% block title %}نتایج ارزشیابی{% endblock %}
+{% block content %}
+{{ page_header('نتایج ارزشیابی', 'امتیاز وزنی کلاس‌های شما در نیم‌سال انتخاب‌شده. اعداد هر کلاس فقط پس از بسته‌شدن ارزشیابی و با دست‌کم ۳ پاسخ نمایش داده می‌شوند.') }}
+<div data-live-list>
+{% set is_filtered = query or request.args.get('semester') %}
+{% call live_list_form(url_for('main.professor_results'), query, is_filtered, 'جست‌وجوی نام درس، کد درس یا کد گروه', 'نام درس، کد درس یا گروه') %}
+  <div class="field"><label for="semester">نیم‌سال</label><select id="semester" name="semester"><option value="all" {% if semester_filter == 'all' %}selected{% endif %}>همه نیم‌سال‌ها</option>{% for semester in semesters %}<option dir="auto" value="{{ semester.id }}" {% if (semester_filter|string) == (semester.id|string) %}selected{% endif %}>{{ semester.title }}{% if semester.is_active %} (فعال){% endif %}</option>{% endfor %}</select></div>
+{% endcall %}
+<div class="live-results" data-live-results>{% include 'components/professor_results.html' %}</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/results_charts.js') }}" defer></script>
+{% endblock %}

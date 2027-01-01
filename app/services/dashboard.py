@@ -83,6 +83,22 @@ def professor_class_count(professor_id):
     )
 
 
+def professor_active_semester_score(professor_id):
+    """Overall weighted score of the active semester (``None`` when hidden)."""
+    from app.services import scoring
+
+    semester = active_semester()
+    if semester is None:
+        return None
+    score = scoring.professor_score(professor_id, semester_id=semester.id)
+    return score["average"] if score else None
+
+
+def _score_text(score):
+    """Two-decimal score for a tile, or «—» while the rule hides every number."""
+    return "—" if score is None else str(score)
+
+
 def _tile(key, label, value, icon, url=None, accent=False):
     return {
         "key": key,
@@ -191,6 +207,7 @@ def dashboard_context(user):
         }
     profile = db.session.query(Professors).filter_by(user_id=user.id).first()
     count = professor_class_count(profile.id) if profile else 0
+    score = professor_active_semester_score(profile.id) if profile else None
     return {
         "tiles": [
             _tile(
@@ -199,7 +216,14 @@ def dashboard_context(user):
                 count,
                 "presentation",
                 url_for("main.professor_my_classes"),
-            )
+            ),
+            _tile(
+                "my_score",
+                "امتیاز ارزشیابی نیم‌سال فعال",
+                _score_text(score),
+                "circle-check",
+                url_for("main.professor_results"),
+            ),
         ],
         "semester_warning": False,
         "my_classes_count": count,

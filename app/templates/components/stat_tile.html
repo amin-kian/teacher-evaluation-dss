@@ -1,5 +1,8 @@
-{# One dashboard summary tile. A tile with a URL renders as a link. #}
+{# One dashboard summary tile. A tile with a URL renders as a link.
+   `badge_label`/`badge_variant` add a status badge next to the label (a band,
+   for example). #}
 {% from 'components/nav_icon.html' import icon %}
+{% from 'components/badge.html' import badge %}
 
 {% macro stat_tile(tile) -%}
 {% set tag = 'a' if tile.url else 'div' %}
@@ -7,7 +10,7 @@
   <span class="stat-tile-icon" aria-hidden="true">{{ icon(tile.icon) }}</span>
   <span class="stat-tile-body">
     <span class="stat-tile-value" data-stat-value{% if tile.value is string %} dir="auto"{% endif %}>{{ tile.value }}</span>
-    <span class="stat-tile-label">{{ tile.label }}</span>
+    <span class="stat-tile-label">{{ tile.label }}{% if tile.badge_label %} {{ badge(tile.badge_label, tile.badge_variant) }}{% endif %}</span>
   </span>
 </{{ tag }}>
 {%- endmacro %}

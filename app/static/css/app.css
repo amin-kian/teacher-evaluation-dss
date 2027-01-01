@@ -362,6 +362,25 @@ tbody tr:last-child td { border-bottom: 0; }
 .question-state { margin: 0; color: var(--color-muted); font-size: .84rem; }
 .question-state[data-state="pending"] { color: var(--color-pending); font-weight: 650; }
 .question-state[data-state="saved"] { color: var(--color-success); font-weight: 650; }
+/* ---------- Result pages: score summary, tiles and charts ---------- */
+/* The professor result pages stack cards with one gap; the weighted score is
+   the one large number of the page, with its band badge beside it. */
+.result-stack { display: grid; gap: 1rem; }
+.result-summary { display: grid; gap: .6rem; }
+.result-score { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; font-size: clamp(1.9rem, 6vw, 2.4rem); font-weight: 800; line-height: 1.25; }
+.result-score-max { color: var(--color-muted); font-size: .95rem; font-weight: 600; }
+.result-score-empty { color: var(--color-muted); }
+.chart-card { display: grid; gap: .5rem; }
+.chart-box { position: relative; height: 240px; margin-top: .35rem; }
+.chart-box canvas { max-width: 100%; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: .35rem .9rem; margin: 0; padding: 0; list-style: none; color: var(--color-muted); font-size: .84rem; }
+.chart-legend li { display: inline-flex; align-items: center; gap: .35rem; }
+.chart-swatch { width: 12px; height: 12px; border-radius: 3px; }
+.chart-swatch[data-band="weak"] { background: var(--chart-weak); }
+.chart-swatch[data-band="average"] { background: var(--chart-average); }
+.chart-swatch[data-band="good"] { background: var(--chart-good); }
+.chart-swatch[data-band="excellent"] { background: var(--chart-excellent); }
+@media (min-width: 768px) { .chart-box { height: 300px; } }
 @media (max-width: 720px) {
   .container { margin-top: 1.1rem; }
   .page-header { align-items: stretch; flex-direction: column; }

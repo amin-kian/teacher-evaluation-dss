@@ -1,0 +1,51 @@
+{# Own class results fragment. Every number comes from the scoring engine;
+   `trend` is the bar payload for «روند امتیاز در نیم‌سال‌ها» and only exists
+   once two semesters have eligible classes. #}
+{% from 'components/empty_state.html' import empty_state %}
+{% from 'components/badge.html' import badge %}
+<div data-live-fragment data-page="1">
+  <p class="results-count" data-result-count>{{ total }} کلاس پیدا شد.</p>
+  <div class="result-stack">
+
+  {% if not is_all %}
+  <section class="card result-summary" data-score-summary>
+    {% if show_score %}
+    <p class="result-score"><bdi class="ltr" dir="ltr" data-overall-score>{{ summary.average }}</bdi><span class="result-score-max">از 4</span> {{ badge(summary.band_label, summary.band_badge) }}</p>
+    {% else %}
+    <p class="result-score result-score-empty" data-overall-score>—</p>
+    <p class="muted">در این نیم‌سال هنوز کلاسی به حد نصاب نمایش نرسیده است؛ نتیجهٔ هر کلاس پس از بسته‌شدن ارزشیابی و با دست‌کم ۳ پاسخ نمایش داده می‌شود.</p>
+    {% endif %}
+    <dl class="meta-grid">
+      <div><dt>پاسخ‌های واجد شرایط</dt><dd data-eligible-submissions>{{ eligible_submissions }}</dd></div>
+      <div><dt>کلاس‌های واجد شرایط</dt><dd data-eligible-classes>{{ eligible_classes }}</dd></div>
+    </dl>
+  </section>
+  {% endif %}
+
+  {% if trend %}
+  <section class="card chart-card" data-trend-chart>
+    <h2>روند امتیاز در نیم‌سال‌ها</h2>
+    <div class="chart-box"><canvas id="trend-chart" data-chart="trend" data-chart-payload='{{ trend|tojson }}' role="img" aria-label="نمودار میله‌ای امتیاز وزنی در نیم‌سال‌ها"></canvas></div>
+  </section>
+  {% endif %}
+
+  {% if rows %}
+  <div class="table-wrap"><table data-pattern="list">
+  <colgroup><col><col><col><col class="col-status"></colgroup>
+  <thead><tr><th>درس</th><th>گروه و نیم‌سال</th><th>پاسخ‌ها</th><th>نتیجه</th></tr></thead><tbody>
+  {% for row in rows %}
+  <tr>
+    <td data-mobile="title" data-label="درس"><a class="row-link" dir="auto" href="{{ url_for('main.professor_class_result', evaluation_id=row.evaluation.id) }}">{{ row.course.name }}</a></td>
+    <td data-mobile="subtitle" data-label="گروه و نیم‌سال">گروه <span class="ltr" dir="ltr">{{ row.offering.class_code }}</span> · <span dir="auto">{{ row.semester.title }}</span></td>
+    <td data-mobile="meta" data-label="پاسخ‌ها">{{ row.detail.submissions }} از {{ row.detail.enrolled }} دانشجو{% if not row.detail.visible %} · <span class="muted">{{ row.detail.hidden_summary }}</span>{% endif %}</td>
+    <td data-mobile="status" data-label="نتیجه">{% if row.detail.visible %}<bdi class="ltr" dir="ltr">{{ row.detail.average }}</bdi> {{ badge(row.detail.band_label, row.detail.band_badge) }}{% else %}{{ badge(row.state_label, row.state_badge) }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% elif query %}
+  {{ empty_state('کلاسی پیدا نشد', 'عبارت جست‌وجو را تغییر دهید یا فیلتر نیم‌سال را پاک کنید.') }}
+  {% else %}
+  {{ empty_state('نتیجه‌ای برای نمایش نیست', 'در نیم‌سال انتخاب‌شده کلاسی برای شما ثبت نشده است. نتیجهٔ هر کلاس پس از بسته‌شدن ارزشیابی و با دست‌کم ۳ پاسخ نمایش داده می‌شود.') }}
+  {% endif %}
+  </div>
+</div>

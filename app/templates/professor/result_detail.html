@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/badge.html' import badge %}
+{% from 'components/stat_tile.html' import stat_tile %}
+{% block title %}نتیجهٔ {{ course.name }}{% endblock %}
+{% block content %}
+{{ page_header(course.name, 'گروه ' ~ offering.class_code ~ ' · ' ~ semester.title, trail=[('نتایج ارزشیابی', url_for('main.professor_results'))], back_url=url_for('main.professor_results')) }}
+<div class="result-stack">
+
+<section class="card" aria-labelledby="class-meta-title">
+  <h2 class="visually-hidden" id="class-meta-title">مشخصات کلاس</h2>
+  <dl class="meta-grid">
+    <div><dt>درس</dt><dd><span dir="auto">{{ course.name }}</span> <span class="ltr" dir="ltr">{{ course.course_code }}</span></dd></div>
+    <div><dt>گروه</dt><dd><span class="ltr" dir="ltr">{{ offering.class_code }}</span></dd></div>
+    <div><dt>نیم‌سال</dt><dd><span dir="auto">{{ semester.title }}</span></dd></div>
+    <div><dt>وضعیت</dt><dd>{{ badge(state_label, state_badge) }}</dd></div>
+    <div><dt>پایان مهلت پاسخ‌دهی (تهران)</dt><dd><bdi class="ltr" dir="ltr">{{ evaluation.closes_at|tehran }}</bdi></dd></div>
+  </dl>
+</section>
+
+<section aria-labelledby="class-tiles-title">
+  <h2 class="visually-hidden" id="class-tiles-title">نگاه کلی</h2>
+  <div class="stat-grid" data-result-tiles>
+    {{ stat_tile({
+      'key': 'class_average',
+      'label': 'میانگین کلاس (از 4)',
+      'value': detail.average if detail.visible else '—',
+      'icon': 'circle-check',
+      'badge_label': detail.band_label if detail.visible else '',
+      'badge_variant': detail.band_badge if detail.visible else '',
+    }) }}
+    {{ stat_tile({
+      'key': 'responses',
+      'label': 'پاسخ‌ها',
+      'value': detail.submissions ~ ' از ' ~ detail.enrolled ~ ' دانشجو',
+      'icon': 'users',
+    }) }}
+    {{ stat_tile({
+      'key': 'participation',
+      'label': 'درصد مشارکت',
+      'value': (detail.participation ~ '%') if detail.visible else '—',
+      'icon': 'list-checks',
+    }) }}
+  </div>
+</section>
+
+{% if detail.visible %}
+<section class="card chart-card" aria-labelledby="distribution-title">
+  <h2 id="distribution-title">توزیع پاسخ‌ها</h2>
+  <div class="chart-box"><canvas id="distribution-chart" data-chart="doughnut" data-chart-payload='{{ charts.distribution|tojson }}' role="img" aria-label="نمودار دونات توزیع پاسخ‌ها از ضعیف تا عالی با تعداد و درصد هر گزینه"></canvas></div>
+</section>
+
+<section class="card chart-card" aria-labelledby="question-averages-title">
+  <h2 id="question-averages-title">میانگین هر سؤال</h2>
+  <ul class="chart-legend" aria-hidden="true">
+    <li><span class="chart-swatch" data-band="weak"></span>ضعیف</li>
+    <li><span class="chart-swatch" data-band="average"></span>متوسط</li>
+    <li><span class="chart-swatch" data-band="good"></span>خوب</li>
+    <li><span class="chart-swatch" data-band="excellent"></span>عالی</li>
+  </ul>
+  <div class="chart-box"><canvas id="question-averages-chart" data-chart="questions" data-chart-payload='{{ charts.questions|tojson }}' role="img" aria-label="نمودار میله‌ای افقی میانگین هر سؤال روی محور 1 تا 4؛ متن کامل سؤال‌ها در جدول زیر آمده است"></canvas></div>
+</section>
+
+<section class="card" aria-labelledby="questions-table-title">
+  <h2 id="questions-table-title">جدول سؤال‌ها</h2>
+  <div class="table-wrap"><table data-pattern="list">
+  <thead><tr><th>سؤال</th><th>میانگین و شمار پاسخ‌ها</th></tr></thead><tbody>
+  {% for question in detail.questions %}
+  <tr>
+    <td data-mobile="title" data-label="سؤال"><span dir="auto">{{ loop.index }}. {{ question.text }}</span></td>
+    <td data-mobile="meta" data-label="میانگین و شمار پاسخ‌ها">
+      <span class="meta-line">میانگین: <bdi class="ltr" dir="ltr" data-question-average>{{ question.average if question.average is not none else '—' }}</bdi>{% if question.band_label %} {{ badge(question.band_label, question.band_badge) }}{% endif %}</span>
+      <span class="meta-line"><span class="meta-key">ضعیف</span> {{ question.distribution[0].count }} · <span class="meta-key">متوسط</span> {{ question.distribution[1].count }} · <span class="meta-key">خوب</span> {{ question.distribution[2].count }} · <span class="meta-key">عالی</span> {{ question.distribution[3].count }}</span>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  <p class="muted">پاسخ‌ها بی‌نام ثبت می‌شوند؛ این صفحه فقط شمار و میانگین پاسخ‌ها را نشان می‌دهد و هیچ داده‌ای دربارهٔ دانشجویان ندارد.</p>
+</section>
+{% else %}
+<section class="card" aria-labelledby="hidden-title">
+  <h2 id="hidden-title">نتیجه‌ها هنوز قابل نمایش نیست</h2>
+  <p class="muted" data-results-hidden>{{ detail.hidden_reason }}</p>
+  <p class="muted">پاسخ‌های ثبت‌شده تا این لحظه: <span class="ltr" dir="ltr">{{ detail.submissions }}</span></p>
+</section>
+{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+{% if charts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/results_charts.js') }}" defer></script>
+{% endif %}
+{% endblock %}

@@ -223,12 +223,20 @@ def test_student_and_professor_registries_only_offer_their_own_pages(app):
 
     with app.test_request_context("/professor"):
         professor_groups = resolve_navigation("PROFESSOR")
-        assert len(professor_groups) == 1
+        assert [group["key"] for group in professor_groups] == [
+            "classes",
+            "professor-evaluation",
+        ]
         assert [item["url"] for item in professor_groups[0]["entries"]] == [
             "/professor/classes"
         ]
+        assert [item["url"] for item in professor_groups[1]["entries"]] == [
+            "/professor/results"
+        ]
         assert quick_actions(professor_groups) == []
         assert professor_groups[0]["entries"][0]["label"] == "کلاس‌های من"
+        assert professor_groups[1]["entries"][0]["label"] == "نتایج ارزشیابی"
+        assert professor_groups[1]["entries"][0]["kind"] == "page"
 
 
 def test_registry_items_only_target_their_own_role():
@@ -259,6 +267,7 @@ def test_registry_items_only_target_their_own_role():
         "student-classes",
         "student-evaluations",
         "professor-classes",
+        "professor-results",
     }
     assert admin_keys.isdisjoint(member_keys)
 
@@ -511,7 +520,10 @@ def test_member_hubs_show_my_classes_tile_card_and_empty_state(app, admin):
     assert login(professors, "9001").status_code == 302
     professor_html = professors.get("/professor").get_data(as_text=True)
     assert 'href="/professor/classes"' in professor_html
-    assert hub_cards(professor_html) == ["professor-classes"]
+    assert 'href="/professor/results"' in professor_html
+    assert hub_cards(professor_html) == ["professor-classes", "professor-results"]
+    # The score tile shows «—» while no class is eligible.
+    assert tile_value(professor_html, "my_score") == "—"
 
     fresh = Users(
         username="40099",

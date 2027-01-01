@@ -73,9 +73,14 @@ HIDDEN_SCHEDULED = (
 HIDDEN_OPEN = (
     "این ارزشیابی هنوز باز است؛ نتایج پس از پایان مهلت پاسخ‌دهی نمایش داده می‌شود."
 )
+# The same three reasons in one short line, for a list row.
+HIDDEN_SUMMARY_SCHEDULED = "هنوز آغاز نشده است"
+HIDDEN_SUMMARY_OPEN = "نتایج پس از پایان مهلت نمایش داده می‌شود"
 
 # The four-point scale is fixed; every distribution always lists all four rows.
 SCORE_LABELS = {1: "ضعیف", 2: "متوسط", 3: "خوب", 4: "عالی"}
+# Band of each scale value, so a chart can colour a bar by the band it is in.
+SCORE_BANDS = {1: "weak", 2: "average", 3: "good", 4: "excellent"}
 
 
 def round_score(value) -> Decimal | None:
@@ -298,6 +303,7 @@ def class_result(evaluation, *, now=None) -> dict:
         "band_label": band_label,
         "band_badge": BAND_BADGES.get(band_key, ""),
         "hidden_reason": None if visible else _hidden_reason(state, submissions),
+        "hidden_summary": None if visible else _hidden_summary(state, submissions),
         "questions": questions,
         "distribution": overall_distribution,
     }
@@ -313,6 +319,15 @@ def _hidden_reason(state, submissions: int) -> str:
         f"نتایج تنها پس از ثبت حداقل {MIN_RESULTS_SUBMISSIONS} پاسخ نمایش داده می‌شود. "
         f"اکنون {submissions} پاسخ ثبت شده است."
     )
+
+
+def _hidden_summary(state, submissions: int) -> str:
+    """The same three reasons in one line, for a list row."""
+    if state == evaluation_service.SCHEDULED:
+        return HIDDEN_SUMMARY_SCHEDULED
+    if state == evaluation_service.OPEN:
+        return HIDDEN_SUMMARY_OPEN
+    return f"دست‌کم {MIN_RESULTS_SUBMISSIONS} پاسخ لازم است (اکنون {submissions})"
 
 
 # ---------------------------------------------------------------------------

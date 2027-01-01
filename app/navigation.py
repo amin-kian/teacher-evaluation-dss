@@ -222,6 +222,21 @@ NAV_GROUPS = (
         ),
     ),
     NavGroup(
+        key="professor-evaluation",
+        label="ارزشیابی",
+        roles=frozenset({PROFESSOR}),
+        items=(
+            _item(
+                "professor-results",
+                "نتایج ارزشیابی",
+                "امتیاز وزنی نیم‌سال، نتیجهٔ هر کلاس و روند نیم‌سال‌ها",
+                "list-checks",
+                "main.professor_results",
+                frozenset({PROFESSOR}),
+            ),
+        ),
+    ),
+    NavGroup(
         key="student-evaluation",
         label="ارزشیابی",
         roles=frozenset({STUDENT}),
