@@ -3,11 +3,11 @@
 {% block title %}پیشنهادها{% endblock %}
 {% block content %}
 {% call page_header('پیشنهادها', 'پیشنهادهای تصمیم‌یار برای بازبینی مدیر. سامانه فقط پیشنهاد می‌دهد؛ هیچ تغییری خودکار روی استاد، کلاس یا ارزشیابی اعمال نمی‌شود.') %}
-<form method="post" action="{{ url_for('decisions.run') }}" class="inline-form">
+<form method="post" action="{{ url_for('decisions.run') }}" class="inline-form" data-confirm="یک اجرای جدید با داده‌های فعلی ثبت می‌شود؛ اجراهای قبلی تغییر نمی‌کنند">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="semester" value="{{ semester_id }}">
   <input type="hidden" name="next" value="{{ run_next_url }}">
-  <button class="button button-primary" type="submit" data-run-button data-confirm="یک اجرای جدید با داده‌های فعلی ثبت می‌شود؛ اجراهای قبلی تغییر نمی‌کنند" {% if not can_run %}disabled aria-describedby="run-disabled-reason"{% endif %}>تحلیل و ثبت پیشنهادها</button>
+  <button class="button button-primary" type="submit" data-run-button {% if not can_run %}disabled aria-describedby="run-disabled-reason"{% endif %}>تحلیل و ثبت پیشنهادها</button>
 </form>
 {% endcall %}
 {% if not can_run %}<p class="alert alert-info" id="run-disabled-reason" data-run-disabled-reason>{{ run_disabled_reason }}</p>{% endif %}

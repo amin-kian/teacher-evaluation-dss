@@ -114,6 +114,7 @@ def test_decisions_list_shows_selected_run_summary_and_level_order(app, client):
     assert "3 مورد به دلیل نبود داده کافی بررسی نشد." in html
     assert "تحلیل و ثبت پیشنهادها" in html
     assert 'data-confirm="یک اجرای جدید با داده‌های فعلی ثبت می‌شود؛ اجراهای قبلی تغییر نمی‌کنند"' in html
+    assert re.search(r'<form[^>]*data-confirm="یک اجرای جدید', html)
 
     rows = _rows(html)
     assert len(rows) == 7

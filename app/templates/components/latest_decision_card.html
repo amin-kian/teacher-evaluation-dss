@@ -6,6 +6,6 @@
   <h2>آخرین پیشنهاد تصمیم‌یار</h2>
   <div class="badge-line">{{ badge(latest_decision.level_label, latest_decision.level_badge) }} {{ badge(latest_decision.review_label, latest_decision.review_badge) }}</div>
   <p class="meta-line" data-latest-decision-text>{{ latest_decision.primary_recommendation }}</p>
-  <p><a class="button button-secondary" href="{{ url_for('decisions.log_detail', log_id=latest_decision.id) }}">مشاهدهٔ پیشنهاد</a></p>
+  <p class="meta-line"><a href="{{ url_for('decisions.log_detail', log_id=latest_decision.id) }}" data-latest-decision-link>مشاهدهٔ پیشنهاد</a></p>
 </section>
 {% endif %}

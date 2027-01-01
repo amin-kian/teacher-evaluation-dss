@@ -545,3 +545,4 @@ tbody tr:last-child td { border-bottom: 0; }
 .matched-rule-head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .latest-decision { display: grid; gap: .45rem; margin: 0 0 1rem; }
 .latest-decision h2 { margin: 0; font-size: 1rem; }
+.latest-decision a { font-weight: 650; }

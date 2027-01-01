@@ -5,6 +5,7 @@ comparison mistake fails loudly. Database tests build data through the student
 submission service and check snapshots, runs and the review fields.
 """
 
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -1000,3 +1001,361 @@ def test_simulation_is_read_only_and_matches_a_real_run():
     assert "بزرگ‌تر" in invalid["error"]
     assert decisions.simulate_rule(draft, 9999)["ok"] is False
     assert db.session.query(RecommendationLog).count() == before_logs + 6
+
+
+# ---------------------------------------------------------------------------
+# Integration through the admin routes with controlled answers
+# ---------------------------------------------------------------------------
+
+
+def _login_admin(app):
+    client = app.test_client()
+    response = client.post("/login", data={"code": "admin", "password": "admin123"})
+    assert response.status_code == 302
+    return client
+
+
+def _level_count(html, key):
+    match = re.search(
+        rf'data-level="{key}".*?<bdi[^>]*>(\d+)</bdi>', html, re.S
+    )
+    assert match, f"level {key} missing from the summary strip"
+    return int(match.group(1))
+
+
+def _rendered_titles(html):
+    body = re.search(r"<tbody>(.*?)</tbody>", html, re.S)
+    assert body, "the recommendation table is missing"
+    return [
+        re.sub(r"\s+", " ", title).strip()
+        for title in re.findall(
+            r'<a class="row-link"[^>]*>(.*?)</a>', body.group(1), re.S
+        )
+    ]
+
+
+def _evaluation_by_course(course_name):
+    from app.models import ClassEvaluations
+
+    return (
+        db.session.query(ClassEvaluations)
+        .join(ClassOfferings, ClassEvaluations.class_offering_id == ClassOfferings.id)
+        .join(Courses, ClassOfferings.course_id == Courses.id)
+        .filter(Courses.name == normalize_label(course_name))
+        .one()
+    )
+
+
+def test_routes_render_levels_texts_explanations_counts_and_order_from_controlled_data(app):
+    data = _build_dataset()
+    client = _login_admin(app)
+    response = client.post(
+        "/admin/decisions/run", data={"semester": str(data["active"].id)}
+    )
+    assert response.status_code == 302
+    run = db.session.query(DecisionRun).one()
+    location = response.headers["Location"]
+    assert f"run={run.id}" in location
+
+    html = client.get(location).get_data(as_text=True)
+    assert "6 پیشنهاد پیدا شد." in html
+    assert 'data-pending-count>6<' in html
+    assert "2 مورد به دلیل نبود داده کافی بررسی نشد." in html
+    assert _level_count(html, "CRITICAL") == 1
+    assert _level_count(html, "ATTENTION") == 2
+    assert _level_count(html, "INSUFFICIENT_DATA") == 1
+    assert _level_count(html, "NORMAL") == 0
+    assert _level_count(html, "EXCELLENT") == 2
+    assert _rendered_titles(html) == [
+        "الگوریتم · گروه 03 · مریم کریمی",
+        "زهرا نوری",
+        "شبکه · گروه 04 · زهرا نوری",
+        "مریم کریمی",
+        "علی رضایی",
+        "مبانی · گروه 01 · علی رضایی",
+    ]
+    # Primary recommendation texts are the subtitle of each row.
+    assert "پیشنهاد می‌شود جلسه بررسی فوری با استاد برگزار و برنامه بهبود برای این کلاس تدوین شود." in html
+    assert "پیشنهاد می‌شود نتایج با استاد مرور و حمایت آموزشی در نظر گرفته شود." in html
+    assert decisions.INSUFFICIENT_RECOMMENDATION in html
+    assert "پیشنهاد می‌شود نتایج این کلاس با استاد مرور و حمایت آموزشی در نظر گرفته شود." in html
+    assert "پیشنهاد می‌شود از تجربه این استاد برای بهبود سایر دروس استفاده و از او تقدیر شود." in html
+    assert "پیشنهاد می‌شود از تجربه این کلاس برای بهبود سایر کلاس‌ها استفاده شود." in html
+
+    # No student field or student identifier appears in any snapshot or page.
+    log_columns = {column.name for column in RecommendationLog.__table__.columns}
+    assert not any("student" in name.lower() for name in log_columns)
+    for log in db.session.query(RecommendationLog).all():
+        assert all("student" not in key.lower() for key in log.metrics_snapshot)
+        for entry in log.matched_rules:
+            assert set(entry) == {
+                "rule_id",
+                "name",
+                "condition_text",
+                "recommendation_text",
+                "level",
+            }
+            assert "student" not in str(entry).lower()
+        assert "7001" not in log.explanation and "دانشجوی" not in log.explanation
+    assert "7001" not in html and "7002" not in html
+    assert "شماره 1" not in html
+
+    # Detail of the CRITICAL class: explanation, all matched rules in priority order.
+    critical_log = next(
+        log
+        for log in db.session.query(RecommendationLog).all()
+        if log.level == LEVEL_CRITICAL
+    )
+    detail = client.get(f"/admin/decisions/{critical_log.id}").get_data(as_text=True)
+    assert "الگوریتم · گروه 03 · مریم کریمی" in detail
+    assert "میانگین کلاس 1 کمتر از 1.75 است" in detail
+    rule_names = re.findall(r'data-matched-rule="\d+">.*?<strong[^>]*>(.*?)</strong>', detail, re.S)
+    assert rule_names == [
+        "میانگین کلاس بسیار پایین",
+        "میانگین کلاس پایین",
+        "ضعف در یک پرسش",
+    ]
+    for condition in (
+        "میانگین کلاس کمتر از 1.75",
+        "میانگین کلاس کمتر از 2.5",
+        "کمترین میانگین پرسش کمتر از 2",
+    ):
+        assert condition in detail
+    assert f'href="/admin/reports/classes/{critical_log.class_evaluation_id}"' in detail
+    assert 'data-metric-value="average">1<' in detail
+    assert 'data-metric-value="response_count">9<' in detail
+    assert 'data-metric-value="participation_rate">90<' in detail
+    assert 'data-metric-value="lowest_question_average">1<' in detail
+
+    # Detail of an ATTENTION professor (10 responses) with its delta metric.
+    prof_c = data["professors"]["C"]
+    attention_log = (
+        db.session.query(RecommendationLog)
+        .filter_by(professor_id=prof_c.id)
+        .one()
+    )
+    assert attention_log.level == LEVEL_ATTENTION
+    detail = client.get(f"/admin/decisions/{attention_log.id}").get_data(as_text=True)
+    assert "زهرا نوری" in detail
+    assert "میانگین وزنی 2 کمتر از 2.5 است" in detail
+    assert "میانگین پایین‌تر از حد انتظار" in detail
+    assert "پیشنهاد می‌شود نتایج با استاد مرور و حمایت آموزشی در نظر گرفته شود." in detail
+    assert f'href="/admin/reports/professors/{prof_c.id}"' in detail
+    assert 'data-metric-value="weighted_average">2<' in detail
+    assert 'data-metric-value="participation_rate">100<' in detail
+    assert 'data-metric-value="eligible_responses">10<' in detail
+    assert 'data-metric-value="delta_vs_previous_semester">1<' in detail
+    assert 'data-metric-value="lowest_question_average">2<' in detail
+
+    # Nine responses: INSUFFICIENT_DATA with no rule evaluated and the reason.
+    prof_b = data["professors"]["B"]
+    low_log = (
+        db.session.query(RecommendationLog)
+        .filter_by(professor_id=prof_b.id)
+        .one()
+    )
+    assert low_log.level == LEVEL_INSUFFICIENT_DATA
+    assert low_log.matched_rules == []
+    detail = client.get(f"/admin/decisions/{low_log.id}").get_data(as_text=True)
+    assert "مریم کریمی" in detail
+    assert "تعداد پاسخ‌های واجد شرایط (9) کمتر از 10 است" in detail
+    assert "data-insufficient-note" in detail
+    assert "data-matched-rule" not in detail
+    assert 'data-metric-value="eligible_responses">9<' in detail
+
+    # The open class of D is not decided and carries no recommendation numbers.
+    open_evaluation = _evaluation_by_course("سیستم عامل")
+    assert (
+        db.session.query(RecommendationLog)
+        .filter_by(class_evaluation_id=open_evaluation.id)
+        .count()
+        == 0
+    )
+    assert "سیستم عامل" not in html
+    assert "حسین محمدی" not in html
+    report = client.get(f"/admin/reports/classes/{open_evaluation.id}").get_data(as_text=True)
+    assert "هنوز باز است" in report
+    assert "میانگین" not in report or "پس از پایان مهلت" in report
+    assert "1.00" not in report and ">1<" not in report
+
+
+def test_route_rule_edit_and_new_run_keep_the_old_run_and_apply_new_rules(app):
+    data = _build_dataset()
+    client = _login_admin(app)
+    first_response = client.post(
+        "/admin/decisions/run", data={"semester": str(data["active"].id)}
+    )
+    first = db.session.query(DecisionRun).one()
+    assert first.id in first_response.headers["Location"]
+    prof_a = data["professors"]["A"]
+    old_log = (
+        db.session.query(RecommendationLog)
+        .filter_by(run_id=first.id, professor_id=prof_a.id)
+        .one()
+    )
+    old_detail = client.get(f"/admin/decisions/{old_log.id}").get_data(as_text=True)
+    assert "عملکرد عالی" in old_detail
+    assert "پیشنهاد می‌شود از تجربه این استاد برای بهبود سایر دروس استفاده و از او تقدیر شود." in old_detail
+
+    rule = (
+        db.session.query(DecisionRule)
+        .filter_by(name="عملکرد عالی")
+        .one()
+    )
+    toggle = client.post(f"/admin/decisions/rules/{rule.id}/toggle")
+    assert toggle.status_code == 302
+    db.session.refresh(rule)
+    assert rule.is_active is False
+
+    # The saved run and its detail page did not change after the rule was deactivated.
+    old_list = client.get(
+        f"/admin/decisions?semester={data['active'].id}&run={first.id}"
+    ).get_data(as_text=True)
+    assert _level_count(old_list, "EXCELLENT") == 2
+    assert _rendered_titles(old_list)[-1] == "مبانی · گروه 01 · علی رضایی"
+    old_detail_again = client.get(f"/admin/decisions/{old_log.id}").get_data(as_text=True)
+    assert "عملکرد عالی" in old_detail_again
+    assert "پیشنهاد می‌شود از تجربه این استاد برای بهبود سایر دروس استفاده و از او تقدیر شود." in old_detail_again
+    assert 'data-matched-rule' in old_detail_again
+
+    # A new run reflects the deactivated rule.
+    second_response = client.post(
+        "/admin/decisions/run", data={"semester": str(data["active"].id)}
+    )
+    assert second_response.status_code == 302
+    second = (
+        db.session.query(DecisionRun)
+        .filter(DecisionRun.id != first.id)
+        .one()
+    )
+    assert f"run={second.id}" in second_response.headers["Location"]
+    new_list = client.get(second_response.headers["Location"]).get_data(as_text=True)
+    assert _level_count(new_list, "NORMAL") == 1
+    assert _level_count(new_list, "EXCELLENT") == 1
+    new_log = (
+        db.session.query(RecommendationLog)
+        .filter_by(run_id=second.id, professor_id=prof_a.id)
+        .one()
+    )
+    assert new_log.level == LEVEL_NORMAL
+    assert new_log.primary_recommendation == "نیاز به اقدام خاصی نیست"
+    assert new_log.matched_rules == []
+    new_detail = client.get(f"/admin/decisions/{new_log.id}").get_data(as_text=True)
+    assert "نیاز به اقدام خاصی نیست" in new_detail
+    assert "عملکرد عالی" not in new_detail
+    # The first run is still there and still shows its old snapshot.
+    assert db.session.query(RecommendationLog).filter_by(run_id=first.id).count() == 6
+    assert db.session.get(RecommendationLog, old_log.id).primary_recommendation == (
+        "پیشنهاد می‌شود از تجربه این استاد برای بهبود سایر دروس استفاده و از او تقدیر شود."
+    )
+
+
+def test_run_and_review_posts_require_csrf_and_unknown_logs_404(tmp_path):
+    csrf_app = create_app(
+        {
+            "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+            "SECRET_KEY": "csrf-decisions",
+            "WTF_CSRF_ENABLED": True,
+            "TESTING": True,
+        }
+    )
+    with csrf_app.app_context():
+        db.create_all()
+        admin = Users(
+            username="admin",
+            password_hash=generate_password_hash("admin123"),
+            role="ADMIN",
+            status="ACTIVE",
+        )
+        professor_user = _account("9101", "PROFESSOR")
+        professor = Professors(
+            user_id=professor_user.id,
+            personnel_code="9101",
+            first_name="علی",
+            last_name="آزمون",
+        )
+        db.session.add_all([admin, professor])
+        db.session.commit()
+        semester = _semester(
+            active=True, title="نیم‌سال آزمون", start_year=1405, start_month=7
+        )
+        run = DecisionRun(
+            semester_id=semester.id,
+            created_by_admin_id=admin.id,
+            counts={"professors_decided": 1, "classes_decided": 0, "skipped_no_data": 0, "levels": {}},
+        )
+        db.session.add(run)
+        db.session.flush()
+        log = RecommendationLog(
+            run_id=run.id,
+            subject_type="PROFESSOR",
+            professor_id=professor.id,
+            level="NORMAL",
+            metrics_snapshot={"weighted_average": 3.0},
+            matched_rules=[],
+            primary_recommendation="نیاز به اقدام خاصی نیست",
+            explanation="هیچ قانون فعالی مطابقت ندارد",
+            review_status="PENDING",
+        )
+        db.session.add(log)
+        db.session.commit()
+        log_id, admin_id = log.id, admin.id
+        client = csrf_app.test_client()
+        login_page = client.get("/login").get_data(as_text=True)
+        token = re.search(r'name="csrf_token" value="([^"]+)"', login_page).group(1)
+        assert client.post(
+            "/login",
+            data={"code": "admin", "password": "admin123", "csrf_token": token},
+        ).status_code == 302
+        # No CSRF token → 400 on both decision POSTs.
+        assert client.post("/admin/decisions/run", data={"semester": "1"}).status_code == 400
+        assert (
+            client.post(
+                f"/admin/decisions/{log_id}/review",
+                data={"review_status": "ACCEPTED", "review_note": ""},
+            ).status_code
+            == 400
+        )
+        # With the token: the run without eligible data redirects with a flash,
+        # an unknown log is 404 and the review is saved. Login cleared the
+        # session token, and the test shares one app context across requests,
+        # so drop the cached token from g before rendering the fresh page.
+        from flask import g
+
+        g.pop("csrf_token", None)
+        page = client.get("/admin/decisions").get_data(as_text=True)
+        page_token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+        run_response = client.post(
+            "/admin/decisions/run",
+            data={
+                "semester": str(semester.id),
+                "csrf_token": page_token,
+                "next": "/admin/decisions?semester=1",
+            },
+        )
+        assert run_response.status_code == 302
+        ok_page = client.post(
+            f"/admin/decisions/unknown-id/review",
+            data={"review_status": "ACCEPTED", "csrf_token": page_token},
+        )
+        assert ok_page.status_code == 404
+        detail = client.get(f"/admin/decisions/{log_id}").get_data(as_text=True)
+        assert 'name="csrf_token"' in detail
+        review = client.post(
+            f"/admin/decisions/{log_id}/review",
+            data={
+                "review_status": "ACCEPTED",
+                "review_note": "تایید شد",
+                "csrf_token": page_token,
+                "next": f"/admin/decisions/{log_id}",
+            },
+        )
+        assert review.status_code == 302
+        db.session.expire_all()
+        saved = db.session.get(RecommendationLog, log_id)
+        assert saved.review_status == "ACCEPTED"
+        assert saved.review_note == "تایید شد"
+        assert saved.reviewed_by_admin_id == admin_id
+        assert saved.reviewed_at is not None
+        db.session.remove()
+        db.drop_all()

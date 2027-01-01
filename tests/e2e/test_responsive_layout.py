@@ -46,6 +46,7 @@ LIST_PAGES = (
     "/student/evaluations",
     "/student/classes",
     "/professor/classes",
+    "/admin/decisions",
 )
 
 # Filled in by the live-server fixture once the demo answers exist: the class
@@ -55,6 +56,9 @@ PROFESSOR_RESULT_PATH = None
 REPORT_PROFESSOR_PATH = None
 REPORT_CLASS_PATH = None
 REPORT_HIDDEN_CLASS_PATH = None
+# Administrator decision-support pages of the seeded data.
+DECISION_RULE_EDIT_PATH = None
+DECISION_LOG_PATH = None
 
 
 def list_pages():
@@ -237,6 +241,19 @@ def _report_paths():
     return f"/admin/reports/professors/{professor.id}", visible, hidden
 
 
+def _decision_paths():
+    """One rule edit path and one recommendation detail path of the seed."""
+    from app.models import DecisionRule, RecommendationLog
+
+    rule = db.session.query(DecisionRule).order_by(DecisionRule.id.asc()).first()
+    log = db.session.query(RecommendationLog).order_by(RecommendationLog.id.asc()).first()
+    assert rule is not None and log is not None
+    return (
+        f"/admin/decisions/rules/{rule.id}/edit",
+        f"/admin/decisions/{log.id}",
+    )
+
+
 def _professor_result_path():
     """``/professor/results/<id>`` of a closed 9001 class with enough answers."""
     from app.models import ClassEvaluations, ClassOfferings, Professors
@@ -260,6 +277,7 @@ def _professor_result_path():
 def live_server(tmp_path_factory):
     """The real app on a throwaway file database, served on a free port."""
     global PROFESSOR_RESULT_PATH, REPORT_PROFESSOR_PATH, REPORT_CLASS_PATH, REPORT_HIDDEN_CLASS_PATH
+    global DECISION_RULE_EDIT_PATH, DECISION_LOG_PATH
     database = tmp_path_factory.mktemp("layout") / "layout.sqlite"
     app = create_app(
         {
@@ -283,6 +301,7 @@ def live_server(tmp_path_factory):
             REPORT_CLASS_PATH,
             REPORT_HIDDEN_CLASS_PATH,
         ) = _report_paths()
+        DECISION_RULE_EDIT_PATH, DECISION_LOG_PATH = _decision_paths()
     server = make_server("127.0.0.1", 0, app, threaded=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -339,6 +358,17 @@ def role_pages():
                     REPORT_PROFESSOR_PATH,
                     REPORT_CLASS_PATH,
                     REPORT_HIDDEN_CLASS_PATH,
+                )
+                if path
+            ]
+            + [
+                path
+                for path in (
+                    "/admin/decisions/rules",
+                    "/admin/decisions/rules/new",
+                    DECISION_RULE_EDIT_PATH,
+                    "/admin/decisions",
+                    DECISION_LOG_PATH,
                 )
                 if path
             ],
@@ -1248,5 +1278,255 @@ def test_report_print_view_hides_chrome_and_keeps_charts(live_server, browser):
             if path in ("/admin/reports", "/admin/reports/professors", REPORT_CLASS_PATH):
                 assert state["canvases"], where
             page.emulate_media(media="screen")
+    finally:
+        context.close()
+
+
+# ---------------------------------------------------------------------------
+# Decision-support pages: overflow, live filters, simulation, run and rows
+# ---------------------------------------------------------------------------
+
+
+def decision_pages():
+    pages = [
+        "/admin/decisions/rules",
+        "/admin/decisions/rules/new",
+        "/admin/decisions",
+    ]
+    for path in (DECISION_RULE_EDIT_PATH, DECISION_LOG_PATH):
+        if path:
+            pages.append(path)
+    return tuple(pages)
+
+
+def test_decision_pages_never_scroll_sideways_or_clip_at_any_width(live_server, browser):
+    """Rules list, rule form, decisions list and detail at every width."""
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = sign_in(context, live_server, "admin", "admin123")
+    report = []
+    try:
+        for path in decision_pages():
+            response = page.goto(f"{live_server}{path}")
+            assert response.status == 200, (path, response.status)
+            for width in WIDTHS:
+                page.set_viewport_size({"width": width, "height": 900})
+                page.wait_for_timeout(80)
+                result = page.evaluate(MEASURE)
+                where = f"{path} @{width}px"
+                if result["scrollWidth"] > result["vw"]:
+                    report.append(
+                        f"{where}: page scrolls sideways {result['scrollWidth']} > {result['vw']}"
+                    )
+                if result["overflowing"]:
+                    report.append(f"{where}: wider than its box: {result['overflowing']}")
+                if result["scrollers"]:
+                    report.append(f"{where}: scrolls or clips sideways: {result['scrollers']}")
+                if result["outside"]:
+                    report.append(f"{where}: outside the viewport: {result['outside']}")
+    finally:
+        context.close()
+    assert not report, "\n".join(report)
+
+
+def test_decision_live_filters_apply_without_a_submit_button(live_server, browser):
+    """Search, selects and the segmented subject filter update in place."""
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = sign_in(context, live_server, "admin", "admin123")
+    rows = page.locator(".table-wrap tbody tr")
+    try:
+        page.goto(f"{live_server}/admin/decisions")
+        page.wait_for_timeout(250)
+        assert page.locator("#decision-filter-form button, #decision-filter-form input[type=submit]").count() == 0
+        assert rows.count() == 7
+
+        page.fill("#q", "کریمی")
+        page.wait_for_function(
+            "() => document.querySelectorAll('.table-wrap tbody tr').length === 2 "
+            "&& new URL(location.href).searchParams.get('q') === 'کریمی'",
+            timeout=6000,
+        )
+        assert rows.count() == 2
+
+        page.fill("#q", "")
+        page.select_option("#level", "EXCELLENT")
+        page.wait_for_function(
+            "() => document.querySelectorAll('.table-wrap tbody tr').length === 3 "
+            "&& new URL(location.href).searchParams.get('level') === 'EXCELLENT'",
+            timeout=6000,
+        )
+        page.select_option("#level", "")
+        page.wait_for_function(
+            "() => document.querySelectorAll('.table-wrap tbody tr').length === 7",
+            timeout=6000,
+        )
+
+        page.locator('.segmented label:has-text("اساتید")').click()
+        page.wait_for_function(
+            "() => document.querySelectorAll('.table-wrap tbody tr').length === 3 "
+            "&& new URL(location.href).searchParams.get('subject_type') === 'PROFESSOR'",
+            timeout=6000,
+        )
+        assert "3 پیشنهاد پیدا شد." in page.locator("[data-result-count]").inner_text()
+
+        page.locator("[data-live-clear]").click()
+        page.wait_for_function(
+            "() => document.querySelectorAll('.table-wrap tbody tr').length === 7",
+            timeout=6000,
+        )
+
+        page.goto(f"{live_server}/admin/decisions/rules")
+        page.wait_for_timeout(250)
+        assert page.locator("form.filters button, form.filters input[type=submit]").count() == 0
+        assert rows.count() == 10
+        page.select_option("#scope", "CLASS")
+        page.wait_for_function(
+            "() => document.querySelectorAll('.table-wrap tbody tr').length === 4 "
+            "&& new URL(location.href).searchParams.get('scope') === 'CLASS'",
+            timeout=6000,
+        )
+        page.fill("#q", "برجسته")
+        page.wait_for_function(
+            "() => document.querySelectorAll('.table-wrap tbody tr').length === 1 "
+            "&& new URL(location.href).searchParams.get('q') === 'برجسته'",
+            timeout=6000,
+        )
+    finally:
+        context.close()
+
+
+def test_rule_simulation_updates_while_typing_and_scope_repopulates_metrics(
+    live_server, browser
+):
+    """Changing the scope repopulates the metrics; typing refreshes the preview."""
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = sign_in(context, live_server, "admin", "admin123")
+    try:
+        page.goto(f"{live_server}/admin/decisions/rules/new")
+        page.wait_for_timeout(250)
+        metric_values = page.locator("#metric option").evaluate_all(
+            "options => options.map(option => option.value)"
+        )
+        assert "weighted_average" in metric_values
+        assert "average" not in metric_values
+        assert page.locator("[data-simulation]").count() == 1
+
+        page.select_option("#scope", "CLASS")
+        page.wait_for_timeout(100)
+        metric_values = page.locator("#metric option").evaluate_all(
+            "options => options.map(option => option.value)"
+        )
+        assert metric_values == [
+            "average",
+            "participation_rate",
+            "response_count",
+            "lowest_question_average",
+        ]
+        assert page.locator("#metric").input_value() == "average"
+
+        page.select_option("#operator", "LT")
+        page.fill("#threshold_min", "2.5")
+        page.wait_for_function(
+            "() => document.querySelector('[data-simulation-count]')?.textContent.trim() === '1'",
+            timeout=6000,
+        )
+        simulation_text = " ".join(
+            page.locator("[data-simulation-result]").inner_text().split()
+        )
+        assert "آمار و احتمال · گروه 01 · حسین محمدی — 2.2" in simulation_text
+
+        # Typing another threshold updates the preview with no button and no submit.
+        page.fill("#threshold_min", "2")
+        page.wait_for_function(
+            "() => document.querySelector('[data-simulation-count]')?.textContent.trim() === '0'",
+            timeout=6000,
+        )
+        assert "هیچ موردی با این قانون مطابقت ندارد." in page.locator(
+            "[data-simulation-result]"
+        ).inner_text()
+        assert page.locator("[data-simulation-result] button").count() == 0
+
+        page.fill("#threshold_min", "2.5")
+        page.wait_for_function(
+            "() => document.querySelector('[data-simulation-count]')?.textContent.trim() === '1'",
+            timeout=6000,
+        )
+    finally:
+        context.close()
+
+
+def test_decision_lists_keep_uniform_rows_in_default_and_hover(live_server, browser):
+    """Default and hover states paint only the row, never its cells."""
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = sign_in(context, live_server, "admin", "admin123")
+    probe = """() => {
+      const row = document.querySelector('.table-wrap tbody tr:has(a.row-link)');
+      if (!row) return null;
+      const cells = Array.from(row.querySelectorAll('td'));
+      const offenders = Array.from(row.querySelectorAll('*'))
+        .filter((el) => !el.matches('.badge, .button, button, .row-link'))
+        .map((el) => getComputedStyle(el).backgroundColor)
+        .filter((c) => c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent');
+      return {
+        image: getComputedStyle(row).backgroundImage,
+        cells: cells.map((td) => getComputedStyle(td).backgroundColor),
+        offenders,
+      };
+    }"""
+    try:
+        for path in ("/admin/decisions", "/admin/decisions/rules"):
+            for width in (360, 1280):
+                page.set_viewport_size({"width": width, "height": 900})
+                page.goto(f"{live_server}{path}")
+                page.wait_for_timeout(180)
+                default = page.evaluate(probe)
+                assert default, (path, width)
+                assert default["image"] == "none", (path, width, default)
+                assert all(c in ("rgba(0, 0, 0, 0)", "transparent") for c in default["cells"])
+                assert default["offenders"] == [], (path, width, default)
+                row = page.locator(".table-wrap tbody tr:has(a.row-link)").first
+                row.scroll_into_view_if_needed()
+                page.wait_for_timeout(120)
+                box = row.bounding_box()
+                page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                page.wait_for_timeout(220)
+                hovered = page.evaluate(probe)
+                assert hovered["image"] != "none", (path, width, hovered)
+                assert all(
+                    c in ("rgba(0, 0, 0, 0)", "transparent") for c in hovered["cells"]
+                )
+                assert hovered["offenders"] == [], (path, width, hovered)
+    finally:
+        context.close()
+
+
+def test_run_button_confirms_creates_a_run_and_updates_the_list(live_server, browser):
+    """The header button opens the shared dialog, then a new run becomes selected."""
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = sign_in(context, live_server, "admin", "admin123")
+    try:
+        page.goto(f"{live_server}/admin/decisions")
+        page.wait_for_timeout(250)
+        run_select = page.locator("[data-run-select]")
+        before_count = run_select.locator("option").count()
+        before_selected = run_select.input_value()
+        before_url = page.url
+
+        page.locator("[data-run-button]").click()
+        dialog = page.locator("[data-confirm-dialog]")
+        assert dialog.evaluate("el => el.open"), "the run button did not open the confirmation dialog"
+        assert (
+            page.locator("[data-confirm-message]").inner_text().strip()
+            == "یک اجرای جدید با داده‌های فعلی ثبت می‌شود؛ اجراهای قبلی تغییر نمی‌کنند"
+        )
+        assert page.url == before_url
+        page.locator("[data-confirm-ok]").click()
+        page.wait_for_url(lambda url: url != before_url and "/admin/decisions" in url, timeout=10000)
+        page.wait_for_timeout(350)
+
+        assert run_select.locator("option").count() == before_count + 1
+        after_selected = run_select.input_value()
+        assert after_selected != before_selected
+        assert page.locator(".table-wrap tbody tr").count() == 7
+        assert "اجرای تحلیل ثبت شد" in page.locator("body").inner_text()
     finally:
         context.close()
