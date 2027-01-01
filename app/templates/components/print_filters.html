@@ -1,0 +1,9 @@
+{# Applied filters as text, shown only by the print stylesheet. #}
+{% macro applied_filters(items) -%}
+<div class="print-filters" data-print-filters>
+  <p><strong>فیلترهای اعمال‌شده:</strong></p>
+  <ul>
+    {% for label, value in items %}<li data-label="{{ label }}"><span dir="auto">{{ value }}</span></li>{% endfor %}
+  </ul>
+</div>
+{%- endmacro %}

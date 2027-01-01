@@ -1,10 +1,15 @@
 {% extends 'base.html' %}
 {% from 'components/page_header.html' import page_header %}
 {% from 'components/live_list.html' import live_list_form %}
+{% from 'components/print_filters.html' import applied_filters %}
 {% block title %}مقایسه اساتید{% endblock %}
 {% block content %}
 <div class="report-page" data-report-page="professors">
-{{ page_header('مقایسه اساتید', ranking_explanation) }}
+{% call page_header('مقایسه اساتید', ranking_explanation) %}
+<a class="button button-secondary" href="{{ url_for('reports.professors_export') }}{% if export_query %}?{{ export_query }}{% endif %}" data-export-csv>خروجی CSV</a>
+<button type="button" class="button button-secondary" data-print>چاپ گزارش</button>
+{% endcall %}
+{{ applied_filters(print_filters) }}
 <div data-live-list>
 {% set is_filtered = query or department_filter or sort != 'rank' or request.args.get('semester') %}
 {% call live_list_form(url_for('reports.professors'), query, is_filtered, 'جست‌وجوی نام استاد یا کد پرسنلی', 'نام استاد یا کد پرسنلی') %}

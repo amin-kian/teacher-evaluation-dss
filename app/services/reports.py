@@ -7,6 +7,13 @@ export can show a number the scoring engine hides: a hidden class row carries
 its state badge and the standard reason text instead of an average.
 """
 
+import csv
+import io
+from datetime import date
+from urllib.parse import quote
+
+import jdatetime
+
 from app.extensions import db
 from app.models import (
     ClassOfferings,
@@ -22,6 +29,32 @@ from app.utils.search import normalize_search
 
 SEMESTER_ALL = "all"
 SORT_RANK = "rank"
+
+PROFESSOR_CSV_HEADERS = (
+    "رتبه",
+    "نام استاد",
+    "کد پرسنلی",
+    "امتیاز وزنی",
+    "رده",
+    "کلاس‌های واجد شرایط",
+    "تعداد پاسخ‌ها",
+    "نمونه کم",
+    "وضعیت",
+)
+CLASS_CSV_HEADERS = (
+    "درس",
+    "کد درس",
+    "گروه",
+    "استاد",
+    "نیم‌سال",
+    "وضعیت ارزشیابی",
+    "تعداد پاسخ‌ها",
+    "تعداد دانشجویان",
+    "درصد مشارکت",
+    "میانگین",
+    "رده",
+    "توضیح",
+)
 SORT_NAME = "name"
 SORT_RESPONSES = "responses"
 SORT_OPTIONS = (
@@ -299,6 +332,126 @@ def professors_page(
 # ---------------------------------------------------------------------------
 
 
+def _csv_safe(value):
+    """Neutralise spreadsheet formulas in a text cell.
+
+    A cell starting with ``=``, ``+``, ``-``, ``@``, a tab or a carriage return
+    is prefixed with one single quote so Excel shows it as text.
+    """
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
+
+
+def _csv_number(value):
+    """Two-decimal score with a dot, English digits; ``None`` stays empty."""
+    if value is None:
+        return ""
+    return format(value, ".2f")
+
+
+def _csv_int(value):
+    return "" if value is None else str(int(value))
+
+
+def _csv_bytes(header, rows):
+    """CSV text as UTF-8 with BOM and CRLF line endings."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\r\n", quoting=csv.QUOTE_MINIMAL)
+    writer.writerow(header)
+    writer.writerows(rows)
+    return buffer.getvalue().encode("utf-8-sig")
+
+
+def _export_payload(header, rows, ascii_stem, persian_stem):
+    today = jdatetime.date.fromgregorian(date=date.today()).strftime("%Y%m%d")
+    ascii_name = f"{ascii_stem}-{today}.csv"
+    persian_name = f"{persian_stem}-{today}.csv"
+    return {
+        "content": _csv_bytes(header, rows),
+        "ascii_filename": ascii_name,
+        "utf8_filename": persian_name,
+        "content_disposition": (
+            f'attachment; filename="{ascii_name}"; '
+            f"filename*=UTF-8''{quote(persian_name, safe='')}"
+        ),
+    }
+
+
+def professors_csv(
+    *, semester_raw=None, department_raw=None, query="", sort="rank", now=None
+):
+    """Professors report as CSV, honouring the exact page filters and order."""
+    page = professors_page(
+        semester_raw=semester_raw,
+        department_raw=department_raw,
+        query=query,
+        sort=sort,
+        now=now,
+    )
+    rows = []
+    for row in page["rows"]:
+        ranked = row["average"] is not None
+        rows.append(
+            [
+                _csv_int(row["rank"]) if ranked else "",
+                _csv_safe(row["name"]),
+                _csv_safe(row["personnel_code"]),
+                _csv_number(row["average"]) if ranked else "",
+                _csv_safe(row["band_label"]) if ranked else "",
+                _csv_int(row["eligible_classes"]),
+                _csv_int(row["eligible_responses"]),
+                "بله" if row["low_sample"] else "خیر",
+                _csv_safe(row["reason"]) if row["reason"] else "",
+            ]
+        )
+    return _export_payload(
+        PROFESSOR_CSV_HEADERS,
+        rows,
+        "professors-report",
+        "گزارش-مقایسه-اساتید",
+    )
+
+
+def classes_csv(
+    *, semester_raw=None, department_raw=None, query="", state="", now=None
+):
+    """Class report as CSV, honouring the exact page filters and order."""
+    page = classes_page(
+        semester_raw=semester_raw,
+        department_raw=department_raw,
+        query=query,
+        state=state,
+        now=now,
+    )
+    rows = []
+    for row in page["rows"]:
+        visible = row["visible"]
+        rows.append(
+            [
+                _csv_safe(row["course_name"]),
+                _csv_safe(row["course_code"]),
+                _csv_safe(row["class_code"]),
+                _csv_safe(row["professor_name"]),
+                _csv_safe(row["semester_title"]),
+                _csv_safe(row["state_label"]),
+                _csv_int(row["submissions"]),
+                _csv_int(row["enrolled"]),
+                _csv_int(row["participation"]) if visible else "",
+                _csv_number(row["average"]) if visible else "",
+                _csv_safe(row["band_label"]) if visible else "",
+                "" if visible else _csv_safe(row["hidden_reason"]),
+            ]
+        )
+    return _export_payload(
+        CLASS_CSV_HEADERS,
+        rows,
+        "classes-report",
+        "گزارش-کلاس‌ها",
+    )
+
+
 def class_rows(
     *,
     semester_id=None,
@@ -407,6 +560,15 @@ def class_detail_page(evaluation_id, *, now=None):
         "state_badge": evaluation_service.state_badge(detail["state"]),
         "charts": professor_results_service._charts(detail),
         "question_count": len(detail["questions"]),
+        "print_filters": _filters_text(
+            [
+                ("درس", course.name),
+                ("گروه", offering.class_code),
+                ("استاد", f"{professor.first_name} {professor.last_name}"),
+                ("نیم‌سال", semester.title),
+                ("وضعیت", evaluation_service.state_label(detail["state"])),
+            ]
+        ),
     }
 
 

@@ -1,9 +1,13 @@
 {% extends 'base.html' %}
 {% from 'components/page_header.html' import page_header %}
+{% from 'components/print_filters.html' import applied_filters %}
 {% block title %}نتیجهٔ {{ course.name }} — گروه {{ offering.class_code }}{% endblock %}
 {% block content %}
 <div class="report-page" data-report-page="class-detail">
-{{ page_header(course.name, 'گروه ' ~ offering.class_code ~ ' · ' ~ professor_name ~ ' · ' ~ semester.title, trail=[('گزارش کلاس‌ها', url_for('reports.classes'))], back_url=back_target()) }}
+{% call page_header(course.name, 'گروه ' ~ offering.class_code ~ ' · ' ~ professor_name ~ ' · ' ~ semester.title, trail=[('گزارش کلاس‌ها', url_for('reports.classes'))], back_url=back_target()) %}
+<button type="button" class="button button-secondary" data-print>چاپ گزارش</button>
+{% endcall %}
+{{ applied_filters(print_filters) }}
 {% include 'components/class_result_body.html' %}
 </div>
 {% endblock %}

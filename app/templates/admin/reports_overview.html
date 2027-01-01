@@ -1,9 +1,13 @@
 {% extends 'base.html' %}
 {% from 'components/page_header.html' import page_header %}
+{% from 'components/print_filters.html' import applied_filters %}
 {% block title %}نمای کلی گزارش‌ها{% endblock %}
 {% block content %}
 <div class="report-page" data-report-page="overview">
-{{ page_header('نمای کلی گزارش‌ها', 'میانگین وزنی، مشارکت و توزیع پاسخ‌ها در محدودهٔ انتخاب‌شده. هر عدد فقط از کلاس‌های بسته‌شده با دست‌کم 3 پاسخ ساخته می‌شود.') }}
+{% call page_header('نمای کلی گزارش‌ها', 'میانگین وزنی، مشارکت و توزیع پاسخ‌ها در محدودهٔ انتخاب‌شده. هر عدد فقط از کلاس‌های بسته‌شده با دست‌کم 3 پاسخ ساخته می‌شود.') %}
+<button type="button" class="button button-secondary" data-print>چاپ گزارش</button>
+{% endcall %}
+{{ applied_filters(print_filters) }}
 <div data-live-list>
 {% set is_filtered = department_filter or request.args.get('semester') %}
 <form class="filters card" method="get" action="{{ url_for('reports.overview') }}" data-live-form>

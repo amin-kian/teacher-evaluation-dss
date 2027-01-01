@@ -234,6 +234,11 @@ document.addEventListener("DOMContentLoaded", () => {
     pendingForm.requestSubmit();
   });
 
+  // «چاپ گزارش» asks the browser to print the report page.
+  document.querySelectorAll("[data-print]").forEach((button) => {
+    button.addEventListener("click", () => window.print());
+  });
+
   // Row actions need no script: a row is one stretched link and every action is
   // a plain link or form button that sits above that link.
 

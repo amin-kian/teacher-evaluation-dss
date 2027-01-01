@@ -1,10 +1,14 @@
 {% extends 'base.html' %}
 {% from 'components/page_header.html' import page_header %}
 {% from 'components/live_list.html' import live_list_form %}
+{% from 'components/print_filters.html' import applied_filters %}
 {% block title %}گزارش {{ professor_name }}{% endblock %}
 {% block content %}
 <div class="report-page" data-report-page="professor-detail">
-{{ page_header(professor_name, 'گزارش کامل نتیجه‌های این استاد در نیم‌سال انتخاب‌شده.', trail=[('مقایسه اساتید', url_for('reports.professors'))], back_url=back_target()) }}
+{% call page_header(professor_name, 'گزارش کامل نتیجه‌های این استاد در نیم‌سال انتخاب‌شده.', trail=[('مقایسه اساتید', url_for('reports.professors'))], back_url=back_target()) %}
+<button type="button" class="button button-secondary" data-print>چاپ گزارش</button>
+{% endcall %}
+{{ applied_filters(print_filters) }}
 <p class="muted" data-professor-code>کد پرسنلی: <bdi class="ltr" dir="ltr">{{ personnel_code }}</bdi></p>
 <div data-live-list>
 {% set is_filtered = request.args.get('semester') %}

@@ -6,7 +6,9 @@ live-search script can refresh it in place. All numbers come from
 ``app/services/scoring.py`` through ``app/services/reports.py``.
 """
 
-from flask import Blueprint, abort, render_template, request
+from urllib.parse import urlencode
+
+from flask import Blueprint, Response, abort, render_template, request
 
 from app.auth import role_required
 from app.services import reports as report_service
@@ -20,6 +22,23 @@ def _render(page_template, fragment_template, context):
     if request.args.get("partial") == "1":
         return render_template(fragment_template, **context)
     return render_template(page_template, **context)
+
+
+def _export_query():
+    """The current filter query string, for the «خروجی CSV» header link."""
+    skip = {"partial", "next", "page"}
+    pairs = [
+        (key, value)
+        for key, value in request.args.items(multi=True)
+        if key not in skip and str(value).strip()
+    ]
+    return urlencode(pairs)
+
+
+def _csv_response(payload):
+    response = Response(payload["content"], content_type="text/csv; charset=utf-8")
+    response.headers["Content-Disposition"] = payload["content_disposition"]
+    return response
 
 
 @reports.route("")
@@ -45,6 +64,7 @@ def professors():
         query=request.args.get("q", ""),
         sort=request.args.get("sort", report_service.SORT_RANK),
     )
+    context["export_query"] = _export_query()
     return _render(
         "admin/reports_professors.html",
         "components/reports_professors.html",
@@ -84,8 +104,33 @@ def classes():
         query=request.args.get("q", ""),
         state=request.args.get("state", ""),
     )
+    context["export_query"] = _export_query()
     return _render(
         "admin/reports_classes.html",
         "components/reports_classes.html",
         context,
     )
+
+
+@reports.route("/professors.csv")
+@role_required("ADMIN")
+def professors_export():
+    payload = report_service.professors_csv(
+        semester_raw=request.args.get("semester"),
+        department_raw=request.args.get("department"),
+        query=request.args.get("q", ""),
+        sort=request.args.get("sort", report_service.SORT_RANK),
+    )
+    return _csv_response(payload)
+
+
+@reports.route("/classes.csv")
+@role_required("ADMIN")
+def classes_export():
+    payload = report_service.classes_csv(
+        semester_raw=request.args.get("semester"),
+        department_raw=request.args.get("department"),
+        query=request.args.get("q", ""),
+        state=request.args.get("state", ""),
+    )
+    return _csv_response(payload)
