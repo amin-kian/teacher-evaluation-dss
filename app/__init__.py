@@ -144,12 +144,19 @@ def create_app(config_object=None):
         click.echo("Database initialized. Default administrator: admin / admin123")
 
     @app.cli.command("seed-demo")
-    def seed_demo_command():
+    @click.option(
+        "--with-answers",
+        is_flag=True,
+        help="Also build closed and open demo evaluations with anonymous answers.",
+    )
+    def seed_demo_command(with_answers):
         """Create the development demo dataset (safe to run more than once)."""
         from app.services.seed import seed_demo_data
 
-        result = seed_demo_data()
+        result = seed_demo_data(with_answers=with_answers)
         for line in result["logins"]:
+            click.echo(line)
+        for line in result.get("summary", []):
             click.echo(line)
         click.echo("Demo data is ready. Demo user password: Demo@1234")
 

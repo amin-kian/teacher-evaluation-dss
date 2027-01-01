@@ -39,6 +39,10 @@
 - An administrator may close an `OPEN` evaluation and reopen a `CLOSED` one only while its window has not ended (`closes_at` in the future) and its question set is still `PUBLISHED` with at least one active question. Students can answer only while the derived state is `OPEN`. Once submissions exist, the class and the question set are locked while the window stays editable.
 - The evaluation list filters by derived state (`SCHEDULED`, `OPEN`, `CLOSED`) and by semester and updates live; the administrator dashboard shows open and scheduled evaluation tiles and the published question-set count, with no draft-evaluation tile.
 
+## Demo data
+- `flask --app app seed-demo` builds the development dataset and is safe to repeat; it creates its demo answer sheets through the same submission service students use (never by writing answer rows directly).
+- `flask --app app seed-demo --with-answers` adds a past inactive semester «نیم‌سال دوم 1404-1405» and a mix of demo classes: closed classes with 6–10 answers, one closed class with exactly two, one open class with three and one scheduled class, so all three states and all three hidden reasons are visible and the professor trend chart has two points. The score patterns come from a fixed-seed `random.Random`, so a second run adds nothing and a second database gets the same answers. The command prints a summary built from the scoring engine.
+
 ## Interface
 - The UI is in Persian, uses right-to-left layout, and displays Jalali dates.
 - Navigation for every role comes from one registry (`app/navigation.py`): admins get a fixed RTL sidebar (groups «کاربران», «ساختار آموزشی» and «ارزشیابی») with a shared off-canvas drawer on narrow screens; students and professors get a top navigation bar plus the same drawer. The current page is marked with `aria-current="page"` and the pending-registrations item shows the live pending count.

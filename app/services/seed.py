@@ -1,10 +1,10 @@
 from datetime import datetime, timedelta
+import random
 
 from sqlalchemy import func
 
 from app.extensions import db
 from app.models import (
-    Answers,
     ClassEvaluations,
     ClassOfferings,
     Courses,
@@ -28,7 +28,6 @@ from app.services.errors import ServiceError
 from app.services.semesters import create_semester_from_jalali, set_semester_active
 from app.services.users import DuplicateUserCode, create_user
 from app.utils.search import normalize_label
-from app.utils.times import to_tehran, utc_now
 from app.utils.times import utc_now_naive
 
 
@@ -115,6 +114,43 @@ DEMO_SUBMISSION_SCORES = (
     (4, 4, 3, 3, 4),
     (3, 3, 3, 4, 4),
 )
+
+# --- `seed-demo --with-answers` -------------------------------------------
+# The past, inactive semester that gives the professor trend chart its second
+# point: professor 9001 has two closed classes in it as well.
+DEMO_ANSWER_SEMESTER_TITLE = "نیم‌سال دوم 1404-1405"
+
+# Target mean per professor and the per-question variation around it: 9001
+# mostly good/excellent (≈ 3.4), 9002 mixed (≈ 2.8), 9003 weaker (≈ 2.2).
+DEMO_ANSWER_PROFILES = {
+    "9001": (3.4, (0.18, 0.02, 0.28, -0.16, -0.06)),
+    "9002": (2.8, (0.22, -0.12, 0.30, -0.28, -0.12)),
+    "9003": (2.2, (0.12, -0.22, 0.34, -0.18, 0.02)),
+}
+
+# (professor, course, group, semester, state, submissions). Three closed
+# classes with 6-10 answers, one closed class with exactly two, one open class
+# with three, and one scheduled class so every state badge has a row. Professor
+# 9001 has two eligible classes in each of two semesters, so the trend chart
+# appears for them.
+DEMO_ANSWER_CLASSES = (
+    ("9001", "COMP101", "01", "current", "closed", 8),
+    ("9001", "COMP201", "02", "current", "closed", 7),
+    ("9001", "MATH101", "01", "current", "open", 3),
+    ("9002", "COMP201", "01", "current", "closed", 7),
+    ("9002", "MATH201", "02", "current", "scheduled", 0),
+    ("9003", "MATH201", "01", "current", "closed", 6),
+    ("9003", "COMP101", "02", "current", "closed", 2),
+    ("9001", "COMP101", "01", "past", "closed", 6),
+    ("9001", "MATH101", "01", "past", "closed", 5),
+)
+
+# Window of each demo state in days around now: (opens_in_days, closes_in_days).
+DEMO_ANSWER_WINDOWS = {
+    "closed": (-26, -12),
+    "open": (-2, 5),
+    "scheduled": (3, 12),
+}
 
 
 def _ensure_user(*, role, code, first_name, last_name):
@@ -243,12 +279,12 @@ def _ensure_question_set():
 
 
 def _ensure_demo_submissions(evaluation, question_set):
-    """Anonymous demo sheets, plus participation rows for the demo students.
+    """Anonymous demo sheets, written through the student submission service.
 
-    Participation rows exist so the demo students see both «پاسخ داده‌اید» and
-    «پاسخ نداده‌اید» in their list, while the answer sheets are generated in a
-    separate loop and store no student at all: no column ties one of these demo
-    sheets to the student whose participation row marks the evaluation answered.
+    The four demo sheets go through ``submit_evaluation`` exactly like a
+    student's own submit: the participation row and the anonymous answer sheet
+    are written in one transaction, the sheet carries no student id and only the
+    Tehran calendar date. That is also why no column ties a sheet to a student.
     """
     target = len(DEMO_SUBMISSION_SCORES)
     submitted = (
@@ -259,69 +295,20 @@ def _ensure_demo_submissions(evaluation, question_set):
     )
     if submitted >= target:
         return 0
-    detail = question_set_service.question_set_detail(question_set.id)
-    questions = [
-        (question, options)
-        for question, options in (detail[1] if detail else [])
-        if question.is_active and options
+    columns = [
+        [pattern[index] for pattern in DEMO_SUBMISSION_SCORES]
+        for index in range(len(DEMO_SUBMISSION_SCORES[0]))
     ]
-    if not questions:
-        return 0
-    students = (
-        db.session.query(Students)
-        .join(Enrollments, Enrollments.student_id == Students.id)
-        .filter(
-            Enrollments.class_offering_id == evaluation.class_offering_id,
-            Enrollments.status == "ACTIVE",
-        )
-        .order_by(Enrollments.id.asc())
-        .limit(target)
-        .all()
+    return _submit_demo_sheets(
+        evaluation,
+        question_set,
+        columns=columns,
+        size=target,
+        moment=utc_now_naive(),
     )
-    participating = {
-        student_id
-        for (student_id,) in db.session.query(EvaluationParticipation.student_id)
-        .filter(EvaluationParticipation.class_evaluation_id == evaluation.id)
-        .all()
-    }
-    for student in students:
-        if len(participating) >= target:
-            break
-        if student.id in participating:
-            continue
-        db.session.add(
-            EvaluationParticipation(
-                student_id=student.id, class_evaluation_id=evaluation.id
-            )
-        )
-        participating.add(student.id)
-    added = 0
-    for pattern in DEMO_SUBMISSION_SCORES[submitted:]:
-        submission = EvaluationSubmissions(
-            class_evaluation_id=evaluation.id,
-            submitted_on=to_tehran(utc_now()).date(),
-        )
-        db.session.add(submission)
-        db.session.flush()
-        for index, (question, options) in enumerate(questions):
-            score = pattern[index % len(pattern)]
-            option = next(
-                (item for item in options if item.score == score), options[0]
-            )
-            db.session.add(
-                Answers(
-                    submission_id=submission.id,
-                    question_id=question.id,
-                    answer_option_id=option.id,
-                )
-            )
-        added += 1
-    if added:
-        db.session.commit()
-    return added
 
 
-def _ensure_demo_evaluation(offering, question_set):
+def _ensure_demo_evaluation(offering, question_set, *, with_submissions=True):
     """One open evaluation with enough answers to show the results panel."""
     evaluation = (
         db.session.query(ClassEvaluations)
@@ -342,7 +329,8 @@ def _ensure_demo_evaluation(offering, question_set):
     if evaluation.status == evaluation_service.CLOSED:
         evaluation.status = evaluation_service.OPEN
         db.session.commit()
-    _ensure_demo_submissions(evaluation, question_set)
+    if with_submissions:
+        _ensure_demo_submissions(evaluation, question_set)
     return evaluation
 
 
@@ -447,7 +435,238 @@ def _ensure_dropped_enrollment(offering, student):
         db.session.commit()
 
 
-def seed_demo_data():
+def _active_question_options(question_set):
+    detail = question_set_service.question_set_detail(question_set.id)
+    return [
+        (question, options)
+        for question, options in (detail[1] if detail else [])
+        if question.is_active and options
+    ]
+
+
+def _answer_candidates(evaluation, needed):
+    """Enrolled students who have not answered yet, in enrollment order."""
+    if needed <= 0:
+        return []
+    participating = {
+        student_id
+        for (student_id,) in db.session.query(EvaluationParticipation.student_id)
+        .filter(EvaluationParticipation.class_evaluation_id == evaluation.id)
+        .all()
+    }
+    enrolled = (
+        db.session.query(Students)
+        .join(Enrollments, Enrollments.student_id == Students.id)
+        .filter(
+            Enrollments.class_offering_id == evaluation.class_offering_id,
+            Enrollments.status == "ACTIVE",
+        )
+        .order_by(Enrollments.id.asc())
+        .all()
+    )
+    return [student for student in enrolled if student.id not in participating][:needed]
+
+
+def _submit_demo_sheets(evaluation, question_set, *, columns, size, moment):
+    """Submit the missing sheets of one class through ``submit_evaluation``.
+
+    ``columns`` holds one score list per question, in question order; sheet
+    ``index`` of a column is the score that sheet gives that question. Only the
+    sheets that are still missing are written — every one of them goes through
+    the same service a student's submit uses, so the participation row and the
+    anonymous sheet are stored together and no answer is ever written directly.
+    """
+    pairs = _active_question_options(question_set)
+    if not pairs:
+        return 0
+    submitted = (
+        db.session.query(func.count(EvaluationSubmissions.id))
+        .filter(EvaluationSubmissions.class_evaluation_id == evaluation.id)
+        .scalar()
+        or 0
+    )
+    missing = size - submitted
+    if missing <= 0:
+        return 0
+    added = 0
+    for offset, student in enumerate(_answer_candidates(evaluation, missing)):
+        index = submitted + offset
+        answers = {}
+        for position, (question, options) in enumerate(pairs):
+            scores = columns[position % len(columns)]
+            score = scores[index % len(scores)]
+            option = next((item for item in options if item.score == score), options[0])
+            answers[question.id] = option.id
+        evaluation_service.submit_evaluation(evaluation, student.id, answers, now=moment)
+        added += 1
+    return added
+
+
+def _answer_column(rng, size, target):
+    """``size`` whole scores whose mean is as close to ``target`` as they can be."""
+    values = [
+        min(4, max(1, int(round(target + rng.uniform(-0.7, 0.7)))))
+        for _ in range(size)
+    ]
+    for _ in range(size * 4):
+        total = sum(values)
+        if abs(total - target * size) <= 0.5:
+            break
+        if total < target * size:
+            index = values.index(min(values))
+            if values[index] >= 4:
+                break
+            values[index] += 1
+        else:
+            index = values.index(max(values))
+            if values[index] <= 1:
+                break
+            values[index] -= 1
+    return values
+
+
+def _answer_columns(key, question_count, size, base, offsets):
+    """One deterministic score column per question, each near its own target."""
+    rng = random.Random(f"tds-demo-{key}")
+    return [
+        _answer_column(rng, size, base + offsets[index % len(offsets)])
+        for index in range(question_count)
+    ]
+
+
+def _ensure_past_semester():
+    """The past, inactive semester the trend chart gets its second point from."""
+    normalized = normalize_label(DEMO_ANSWER_SEMESTER_TITLE)
+    existing = (
+        db.session.query(Semesters)
+        .filter(func.lower(Semesters.title) == normalized.lower())
+        .first()
+    )
+    if existing is not None:
+        if existing.is_active:
+            set_semester_active(existing, False)
+        return existing
+    return create_semester_from_jalali(
+        title=DEMO_ANSWER_SEMESTER_TITLE,
+        start_year=1404,
+        start_month=6,
+        start_day=1,
+        end_year=1404,
+        end_month=11,
+        end_day=10,
+        is_active=False,
+    )
+
+
+def _ensure_answer_class(professor, course, semester, class_code, student_list, needed):
+    """The class of one demo answer row, with enough actively enrolled students."""
+    offering = _ensure_class(course, professor, semester, class_code)
+    existing = {
+        enrollment.student_id
+        for enrollment in db.session.query(Enrollments)
+        .filter(
+            Enrollments.class_offering_id == offering.id,
+            Enrollments.status == "ACTIVE",
+        )
+        .all()
+    }
+    added = False
+    for student in student_list:
+        if len(existing) >= needed:
+            break
+        if student.id in existing:
+            continue
+        db.session.add(
+            Enrollments(
+                student_id=student.id,
+                class_offering_id=offering.id,
+                status="ACTIVE",
+                enrolled_at=datetime.utcnow(),
+            )
+        )
+        existing.add(student.id)
+        added = True
+    if added:
+        db.session.commit()
+    return offering
+
+
+def _position_answer_evaluation(offering, question_set, state, moment):
+    """Give the class's evaluation the window of ``state`` and leave it open."""
+    opens_in, closes_in = DEMO_ANSWER_WINDOWS[state]
+    evaluation = (
+        db.session.query(ClassEvaluations)
+        .filter_by(class_offering_id=offering.id)
+        .first()
+    )
+    if evaluation is None:
+        evaluation = evaluation_service.create_evaluation(
+            class_offering_id=offering.id,
+            question_set_id=question_set.id,
+            opens_at=moment + timedelta(days=opens_in),
+            closes_at=moment + timedelta(days=closes_in),
+        )
+    else:
+        evaluation.opens_at = moment + timedelta(days=opens_in)
+        evaluation.closes_at = moment + timedelta(days=closes_in)
+    # Answers are only accepted while the evaluation is open, so a demo class
+    # that ends closed is closed after its sheets are in.
+    evaluation.status = evaluation_service.OPEN
+    db.session.commit()
+    return evaluation
+
+
+def _ensure_demo_answers(professors, courses, semester, question_set, student_list):
+    """The ``--with-answers`` dataset: closed, thin, open and past classes."""
+    moment = utc_now_naive()
+    past = _ensure_past_semester()
+    summary = []
+    for professor_code, course_code, class_code, scope, state, size in DEMO_ANSWER_CLASSES:
+        offering = _ensure_answer_class(
+            professors[professor_code],
+            courses[course_code],
+            semester if scope == "current" else past,
+            class_code,
+            student_list,
+            max(size, 1),
+        )
+        evaluation = _position_answer_evaluation(offering, question_set, state, moment)
+        added = 0
+        if size:
+            base, offsets = DEMO_ANSWER_PROFILES[professor_code]
+            columns = _answer_columns(
+                f"{professor_code}-{course_code}-{class_code}-{scope}",
+                len(_active_question_options(question_set)),
+                size,
+                base,
+                offsets,
+            )
+            added = _submit_demo_sheets(
+                evaluation,
+                question_set,
+                columns=columns,
+                size=size,
+                moment=moment + timedelta(days=DEMO_ANSWER_WINDOWS[state][0] + 1),
+            )
+        if state == "closed":
+            evaluation.status = evaluation_service.CLOSED
+            db.session.commit()
+        summary.append(
+            {
+                "professor": professor_code,
+                "course": course_code,
+                "group": class_code,
+                "semester": scope,
+                "state": state,
+                "submissions": size,
+                "added": added,
+                "evaluation_id": evaluation.id,
+            }
+        )
+    return summary
+
+
+def seed_demo_data(*, with_answers=False):
     professors = {}
     for code, first_name, last_name in DEMO_PROFESSORS:
         user = _ensure_user(
@@ -515,7 +734,9 @@ def seed_demo_data():
         db.session.commit()
 
     question_set = _ensure_question_set()
-    evaluation = _ensure_demo_evaluation(offerings[0], question_set)
+    evaluation = _ensure_demo_evaluation(
+        offerings[0], question_set, with_submissions=not with_answers
+    )
     # Every derived state gets a row: the open evaluation above, one window that
     # has not opened yet and one that is over and closed.
     _ensure_state_evaluation(
@@ -531,6 +752,12 @@ def seed_demo_data():
     _ensure_inactive_structure(professors, semester)
     _ensure_dropped_enrollment(offerings[0], student_list[-1])
 
+    answer_rows = (
+        _ensure_demo_answers(professors, courses, semester, question_set, student_list)
+        if with_answers
+        else []
+    )
+
     logins = ["Demo accounts:"]
     for code, first_name, last_name in DEMO_PROFESSORS:
         logins.append(
@@ -544,10 +771,37 @@ def seed_demo_data():
         "students": len(DEMO_STUDENTS),
         "departments": len(DEMO_DEPARTMENTS) + 1,
         "courses": len(DEMO_COURSES) + 1,
-        "semesters": 1,
-        "classes": len(offerings) + 1,
+        "semesters": 2 if with_answers else 1,
+        "classes": len(offerings) + 1 + (4 if with_answers else 0),
         "question_sets": 1,
-        "evaluations": 3,
+        "evaluations": 3 + (6 if with_answers else 0),
         "demo_evaluation_id": evaluation.id,
+        "answers": answer_rows,
+        "summary": _answer_summary(answer_rows),
         "logins": logins,
     }
+
+
+def _answer_summary(answer_rows):
+    """One printed line per demo class, with the score the engine reports."""
+    from app.services import scoring
+
+    if not answer_rows:
+        return []
+    lines = ["Demo answers:"]
+    for row in answer_rows:
+        evaluation = db.session.get(ClassEvaluations, row["evaluation_id"])
+        detail = scoring.class_result(evaluation)
+        semester = "past" if row["semester"] == "past" else "current"
+        score = (
+            f"average {detail['average']} ({detail['band_label']})"
+            if detail["visible"]
+            else "hidden"
+        )
+        lines.append(
+            f"  professor {row['professor']} — {row['course']} group "
+            f"{row['group']} ({semester}, {row['state']}): "
+            f"{detail['submissions']} submissions, {score}"
+            + (f", +{row['added']} new" if row["added"] else "")
+        )
+    return lines
