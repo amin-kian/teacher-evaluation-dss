@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/live_list.html' import live_list_form %}
+{% block title %}مقایسه اساتید{% endblock %}
+{% block content %}
+<div class="report-page" data-report-page="professors">
+{{ page_header('مقایسه اساتید', ranking_explanation) }}
+<div data-live-list>
+{% set is_filtered = query or department_filter or sort != 'rank' or request.args.get('semester') %}
+{% call live_list_form(url_for('reports.professors'), query, is_filtered, 'جست‌وجوی نام استاد یا کد پرسنلی', 'نام استاد یا کد پرسنلی') %}
+  <div class="field"><label for="semester">نیم‌سال</label><select id="semester" name="semester"><option value="all" {% if semester_filter == 'all' %}selected{% endif %}>همه نیم‌سال‌ها</option>{% for semester in semesters %}<option dir="auto" value="{{ semester.id }}" {% if (semester_filter|string) == (semester.id|string) %}selected{% endif %}>{{ semester.title }}{% if semester.is_active %} (فعال){% endif %}</option>{% endfor %}</select></div>
+  <div class="field"><label for="department">گروه آموزشی</label><select id="department" name="department"><option value="">همه گروه‌ها</option>{% for department in departments %}<option dir="auto" value="{{ department.id }}" {% if (department_filter|string) == (department.id|string) %}selected{% endif %}>{{ department.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="sort">ترتیب</label><select id="sort" name="sort">{% for value, label in sort_options %}<option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+{% endcall %}
+<div class="live-results" data-live-results>{% include 'components/reports_professors.html' %}</div>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/results_charts.js') }}" defer></script>
+{% endblock %}

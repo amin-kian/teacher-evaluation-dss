@@ -1,0 +1,40 @@
+{# Administrator professor comparison fragment. Ranks, scores and bands come
+   from `scoring.professor_ranking`; the whole row links to the professor's
+   report and an unranked professor shows «—» plus the standard reason. #}
+{% from 'components/empty_state.html' import empty_state %}
+{% from 'components/badge.html' import badge %}
+<div data-live-fragment data-page="1">
+  <p class="results-count" data-result-count>{{ total }} استاد پیدا شد.</p>
+  <div class="result-stack">
+
+  {% if ranking_chart %}
+  <section class="card chart-card" aria-labelledby="ranking-chart-title">
+    <h2 id="ranking-chart-title">15 امتیاز وزنی برتر</h2>
+    <div class="chart-box"><canvas id="ranking-chart" data-chart="ranking" data-chart-payload='{{ ranking_chart|tojson }}' role="img" aria-label="نمودار میله‌ای پانزده امتیاز وزنی برتر روی محور ثابت 1 تا 4؛ محور فقط شمارهٔ رتبه را دارد و نام کامل در جدول زیر آمده است"></canvas></div>
+  </section>
+  {% endif %}
+
+  {% if rows %}
+  <div class="table-wrap"><table data-pattern="list">
+  <colgroup><col class="col-check"><col><col><col class="col-status"></colgroup>
+  <thead><tr><th>رتبه</th><th>استاد</th><th>خلاصه</th><th>نتیجه</th></tr></thead><tbody>
+  {% for row in rows %}
+  <tr>
+    <td data-mobile="check" data-label="رتبه">{{ badge((row.rank|string) if row.rank is not none else '—', 'info') }}</td>
+    <td data-mobile="title" data-label="استاد"><a class="row-link" dir="auto" href="/admin/reports/professors/{{ row.professor_id }}?next={{ current_url()|urlencode }}">{{ row.name }}</a></td>
+    <td data-mobile="subtitle" data-label="خلاصه">
+      <span class="meta-line">{{ row.eligible_classes }} کلاس واجد شرایط · <bdi class="ltr" dir="ltr">{{ row.eligible_responses }}</bdi> پاسخ</span>
+      {% if row.low_sample %}<span class="meta-line">{{ badge('نمونه کم', 'PENDING') }}</span>{% endif %}
+      {% if row.reason %}<span class="meta-line muted" dir="auto" data-unranked-reason>{{ row.reason }}</span>{% endif %}
+    </td>
+    <td data-mobile="status" data-label="نتیجه">{% if row.average is not none %}<bdi class="ltr" dir="ltr" data-weight-score>{{ row.average }}</bdi> {{ badge(row.band_label, row.band_badge) }}{% else %}<bdi class="ltr" dir="ltr" data-weight-score>—</bdi>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% elif query %}
+  {{ empty_state('استادی پیدا نشد', 'عبارت جست‌وجو را تغییر دهید یا فیلتر نیم‌سال و گروه آموزشی را پاک کنید.') }}
+  {% else %}
+  {{ empty_state('استادی برای نمایش نیست', 'در محدودهٔ انتخاب‌شده هیچ کلاسی برای استادان ثبت نشده است. فیلتر نیم‌سال یا گروه آموزشی را تغییر دهید.') }}
+  {% endif %}
+  </div>
+</div>

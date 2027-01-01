@@ -35,6 +35,9 @@ TABLE_TEMPLATES = (
     "components/roster_results.html",
     "components/student_evaluation_results.html",
     "components/evaluation_answers.html",
+    "components/reports_overview.html",
+    "components/reports_professors.html",
+    "components/reports_classes.html",
     "student/classes.html",
     "professor/classes.html",
 )
@@ -137,11 +140,17 @@ def tile_value(html, key):
 def test_admin_registry_groups_items_and_quick_actions(app, admin):
     with app.test_request_context("/admin"):
         groups = resolve_navigation("ADMIN")
-        assert [group["key"] for group in groups] == ["users", "academic", "evaluation"]
+        assert [group["key"] for group in groups] == [
+            "users",
+            "academic",
+            "evaluation",
+            "reports",
+        ]
         assert [group["label"] for group in groups] == [
             "کاربران",
             "ساختار آموزشی",
             "ارزشیابی",
+            "گزارش‌ها",
         ]
         assert [item["key"] for item in groups[0]["entries"]] == [
             "users",
@@ -160,6 +169,16 @@ def test_admin_registry_groups_items_and_quick_actions(app, admin):
             "evaluations",
             "question-set-new",
             "evaluation-new",
+        ]
+        assert [item["key"] for item in groups[3]["entries"]] == [
+            "report-overview",
+            "report-professors",
+            "report-classes",
+        ]
+        assert [item["url"] for item in groups[3]["entries"]] == [
+            "/admin/reports",
+            "/admin/reports/professors",
+            "/admin/reports/classes",
         ]
         assert {item["key"] for item in quick_actions(groups)} == {
             "user-new",
@@ -191,6 +210,9 @@ def test_registry_splits_pages_from_actions(app, admin):
         "classes",
         "question-sets",
         "evaluations",
+        "report-overview",
+        "report-professors",
+        "report-classes",
     }
     # Every action names the page that owns it, and that page exists as a page.
     for key in actions:
@@ -262,6 +284,9 @@ def test_registry_items_only_target_their_own_role():
         "evaluations",
         "question-set-new",
         "evaluation-new",
+        "report-overview",
+        "report-professors",
+        "report-classes",
     }
     assert member_keys == {
         "student-classes",
@@ -292,7 +317,7 @@ def test_every_registered_endpoint_is_reachable_for_admin(app, admin):
     with app.test_request_context("/admin"):
         groups = resolve_navigation("ADMIN")
         urls = [item["url"] for group in groups for item in group["entries"]]
-    assert len(urls) == len(set(urls)) == 12
+    assert len(urls) == len(set(urls)) == 15
     for url in urls:
         assert client.get(url).status_code == 200, url
 
@@ -313,6 +338,9 @@ def test_admin_shell_renders_sidebar_drawer_and_active_item(app, admin):
         "classes",
         "question-sets",
         "evaluations",
+        "report-overview",
+        "report-professors",
+        "report-classes",
     }
     assert active_nav_keys(html) == {"users"}
     assert "مدیر سیستم" in html
@@ -338,6 +366,9 @@ def test_active_item_follows_the_current_path(app, admin):
         "/admin/question-sets/new": {"question-sets"},
         "/admin/evaluations": {"evaluations"},
         "/admin/evaluations/new": {"evaluations"},
+        "/admin/reports": {"report-overview"},
+        "/admin/reports/professors": {"report-professors"},
+        "/admin/reports/classes": {"report-classes"},
     }
     offering = ClassOfferings.query.first()
     expected[f"/admin/classes/{offering.id}"] = {"classes"}
@@ -445,6 +476,12 @@ def test_admin_dashboard_tiles_and_cards_match_the_database(app, admin):
     assert 'data-stat-tile="draft_evaluations"' not in html
     assert tile_value(html, "published_question_sets") == "1"
     assert tile_value(html, "active_semester") == "نیم‌سال اول ۱۴۰۵-۱۴۰۶"
+    # The report tiles link to the overview; no answer exists yet so the
+    # average stays «—» while the participation rate counts the evaluations.
+    assert tile_value(html, "semester_average") == "—"
+    assert re.fullmatch(r"[0-9]+%", tile_value(html, "participation_rate"))
+    assert re.search(r'<a [^>]*data-stat-tile="semester_average"[^>]*href="/admin/reports"', html)
+    assert re.search(r'<a [^>]*data-stat-tile="participation_rate"[^>]*href="/admin/reports"', html)
     assert "data-semester-warning" not in html
 
     with app.test_request_context("/admin"):

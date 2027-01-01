@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% block title %}نمای کلی گزارش‌ها{% endblock %}
+{% block content %}
+<div class="report-page" data-report-page="overview">
+{{ page_header('نمای کلی گزارش‌ها', 'میانگین وزنی، مشارکت و توزیع پاسخ‌ها در محدودهٔ انتخاب‌شده. هر عدد فقط از کلاس‌های بسته‌شده با دست‌کم 3 پاسخ ساخته می‌شود.') }}
+<div data-live-list>
+{% set is_filtered = department_filter or request.args.get('semester') %}
+<form class="filters card" method="get" action="{{ url_for('reports.overview') }}" data-live-form>
+  <div class="field"><label for="semester">نیم‌سال</label><select id="semester" name="semester"><option value="all" {% if semester_filter == 'all' %}selected{% endif %}>همه نیم‌سال‌ها</option>{% for semester in semesters %}<option dir="auto" value="{{ semester.id }}" {% if (semester_filter|string) == (semester.id|string) %}selected{% endif %}>{{ semester.title }}{% if semester.is_active %} (فعال){% endif %}</option>{% endfor %}</select></div>
+  <div class="field"><label for="department">گروه آموزشی</label><select id="department" name="department"><option value="">همه گروه‌ها</option>{% for department in departments %}<option dir="auto" value="{{ department.id }}" {% if (department_filter|string) == (department.id|string) %}selected{% endif %}>{{ department.name }}</option>{% endfor %}</select></div>
+  <a class="button button-secondary live-clear" href="{{ url_for('reports.overview') }}" data-live-clear {% if not is_filtered %}hidden{% endif %}>پاک کردن فیلترها</a>
+</form>
+<div class="live-progress" data-live-progress aria-hidden="true"></div>
+<div class="visually-hidden" data-live-announcer aria-live="polite" aria-atomic="true"></div>
+<div class="live-results" data-live-results>{% include 'components/reports_overview.html' %}</div>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/results_charts.js') }}" defer></script>
+{% endblock %}

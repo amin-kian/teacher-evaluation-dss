@@ -158,6 +158,40 @@ def admin_tiles():
             url_for("evaluation.question_sets_list"),
         ),
     ]
+    from app.services import scoring
+
+    semester = active_semester()
+    overview = (
+        scoring.semester_overview(semester_id=semester.id) if semester else None
+    )
+    average = (
+        str(overview["average"])
+        if overview and overview["visible"] and overview["average"] is not None
+        else "—"
+    )
+    participation = (
+        f"{overview['participation_rate']}%"
+        if overview and overview["total_classes"]
+        else "—"
+    )
+    tiles.append(
+        _tile(
+            "semester_average",
+            "میانگین کل نیم‌سال فعال",
+            average,
+            "circle-check",
+            url_for("reports.overview"),
+        )
+    )
+    tiles.append(
+        _tile(
+            "participation_rate",
+            "نرخ مشارکت",
+            participation,
+            "list-checks",
+            url_for("reports.overview"),
+        )
+    )
     title = active_semester_title()
     if title:
         tiles.append(

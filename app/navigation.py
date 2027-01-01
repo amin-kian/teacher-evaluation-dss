@@ -199,6 +199,37 @@ NAV_GROUPS = (
         ),
     ),
     NavGroup(
+        key="reports",
+        label="گزارش‌ها",
+        roles=ADMIN_ONLY,
+        items=(
+            _item(
+                "report-overview",
+                "نمای کلی گزارش‌ها",
+                "میانگین، مشارکت و توزیع پاسخ‌های ارزشیابی‌ها",
+                "clipboard-list",
+                "reports.overview",
+                ADMIN_ONLY,
+            ),
+            _item(
+                "report-professors",
+                "مقایسه اساتید",
+                "رتبه‌بندی استادان بر پایهٔ امتیاز وزنی",
+                "users",
+                "reports.professors",
+                ADMIN_ONLY,
+            ),
+            _item(
+                "report-classes",
+                "گزارش کلاس‌ها",
+                "میانگین یا دلیل پنهان‌بودن هر ارزشیابی کلاس",
+                "list-checks",
+                "reports.classes",
+                ADMIN_ONLY,
+            ),
+        ),
+    ),
+    NavGroup(
         key="classes",
         label="کلاس‌ها",
         roles=CLASS_ROLES,

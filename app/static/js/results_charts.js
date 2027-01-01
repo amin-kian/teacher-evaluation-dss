@@ -187,6 +187,116 @@
     });
   }
 
+  function renderRatioBars(canvas, payload, tokens) {
+    // Horizontal bars on the fixed 1–4 scale for departments and weakest
+    // questions. The full label lives in `titles` (tooltip and text table), so
+    // the category axis can stay numeric on a phone.
+    const values = payload.values || [];
+    const titles = payload.titles || [];
+    const bands = payload.bands || [];
+    const texts = payload.texts || [];
+    return new window.Chart(canvas, {
+      type: "bar",
+      plugins: [valueLabelsPlugin(tokens)],
+      data: {
+        labels: payload.labels || [],
+        datasets: [
+          {
+            data: values,
+            backgroundColor: bands.map((band) => tokens.palette[band] || tokens.accent),
+            borderRadius: 6,
+            borderSkipped: false,
+          },
+        ],
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: {
+            min: 0,
+            max: 4,
+            ticks: { stepSize: 1, color: tokens.muted },
+            grid: { color: tokens.grid },
+          },
+          y: {
+            position: "right",
+            grid: { display: false },
+            ticks: { color: tokens.text, maxRotation: 0, autoSkip: false },
+          },
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            rtl: true,
+            callbacks: {
+              title: (items) => titles[items[0].dataIndex] || "",
+              label: (item) =>
+                texts[item.dataIndex] ||
+                `میانگین: ${Number(values[item.dataIndex]).toFixed(2)} — ${
+                  BAND_LABELS[bands[item.dataIndex]] || ""
+                }`,
+            },
+          },
+        },
+      },
+    });
+  }
+
+  function renderRankingBars(canvas, payload, tokens) {
+    // One accent colour, a fixed 1–4 axis and value labels: the category axis
+    // carries the rank number, while the full name lives in the tooltip and
+    // the table under the chart.
+    const values = payload.values || [];
+    const titles = payload.titles || [];
+    const texts = payload.texts || [];
+    return new window.Chart(canvas, {
+      type: "bar",
+      plugins: [valueLabelsPlugin(tokens)],
+      data: {
+        labels: payload.labels || [],
+        datasets: [
+          {
+            data: values,
+            backgroundColor: tokens.accent,
+            borderRadius: 6,
+            borderSkipped: false,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { color: tokens.text, maxRotation: 0, autoSkip: false },
+          },
+          y: {
+            position: "right",
+            min: 1,
+            max: 4,
+            ticks: { stepSize: 1, color: tokens.muted },
+            grid: { color: tokens.grid },
+          },
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            rtl: true,
+            callbacks: {
+              title: (items) => titles[items[0].dataIndex] || "",
+              label: (item) =>
+                texts[item.dataIndex] ||
+                `امتیاز وزنی: ${Number(values[item.dataIndex]).toFixed(2)}`,
+            },
+          },
+        },
+      },
+    });
+  }
+
   function renderTrendBars(canvas, payload, tokens) {
     const values = payload.values || [];
     const bands = payload.bands || [];
@@ -248,6 +358,9 @@
     const type = canvas.dataset.chart;
     if (type === "doughnut") renderDoughnut(canvas, payload, tokens);
     else if (type === "questions") renderQuestionBars(canvas, payload, tokens);
+    else if (type === "departments" || type === "weakest")
+      renderRatioBars(canvas, payload, tokens);
+    else if (type === "ranking") renderRankingBars(canvas, payload, tokens);
     else if (type === "trend") renderTrendBars(canvas, payload, tokens);
     else return;
     canvas.dataset.chartRendered = "true";

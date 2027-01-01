@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% from 'components/page_header.html' import page_header %}
+{% from 'components/live_list.html' import live_list_form %}
+{% block title %}گزارش کلاس‌ها{% endblock %}
+{% block content %}
+<div class="report-page" data-report-page="classes">
+{{ page_header('گزارش کلاس‌ها', 'هر ارزشیابی کلاس در یک ردیف: میانگین و باند برای کلاس واجد شرایط، یا نشان وضعیت و دلیل پنهان‌بودن. اعداد فقط پس از بسته‌شدن ارزشیابی و با دست‌کم 3 پاسخ نمایش داده می‌شوند.') }}
+<div data-live-list>
+{% set is_filtered = query or department_filter or state_filter or request.args.get('semester') %}
+{% call live_list_form(url_for('reports.classes'), query, is_filtered, 'جست‌وجوی درس، استاد یا کد گروه', 'نام درس، نام استاد یا کد گروه') %}
+  <div class="field"><label for="semester">نیم‌سال</label><select id="semester" name="semester"><option value="all" {% if semester_filter == 'all' %}selected{% endif %}>همه نیم‌سال‌ها</option>{% for semester in semesters %}<option dir="auto" value="{{ semester.id }}" {% if (semester_filter|string) == (semester.id|string) %}selected{% endif %}>{{ semester.title }}{% if semester.is_active %} (فعال){% endif %}</option>{% endfor %}</select></div>
+  <div class="field"><label for="department">گروه آموزشی</label><select id="department" name="department"><option value="">همه گروه‌ها</option>{% for department in departments %}<option dir="auto" value="{{ department.id }}" {% if (department_filter|string) == (department.id|string) %}selected{% endif %}>{{ department.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="state">وضعیت و واجد شرایط بودن</label><select id="state" name="state"><option value="">همه</option>{% for value, label in state_options %}<option value="{{ value }}" {% if state_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+{% endcall %}
+<div class="live-results" data-live-results>{% include 'components/reports_classes.html' %}</div>
+</div>
+</div>
+{% endblock %}

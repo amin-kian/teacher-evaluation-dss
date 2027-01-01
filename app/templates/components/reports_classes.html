@@ -1,0 +1,30 @@
+{# Administrator class report fragment. Every row comes from
+   `scoring.class_report_rows`: an eligible class shows its average and band
+   badge; a hidden class shows its state badge and the standard reason, with no
+   number at all. #}
+{% from 'components/empty_state.html' import empty_state %}
+{% from 'components/badge.html' import badge %}
+<div data-live-fragment data-page="1">
+  <p class="results-count" data-result-count>{{ total }} کلاس پیدا شد.</p>
+  {% if rows %}
+  <div class="table-wrap"><table data-pattern="list">
+  <colgroup><col><col><col><col class="col-status"></colgroup>
+  <thead><tr><th>درس</th><th>گروه و استاد</th><th>دانشجو</th><th>نتیجه</th></tr></thead><tbody>
+  {% for row in rows %}
+  <tr>
+    <td data-mobile="title" data-label="درس"><a class="row-link" dir="auto" href="/admin/reports/classes/{{ row.evaluation_id }}?next={{ current_url()|urlencode }}">{{ row.course_name }}</a></td>
+    <td data-mobile="subtitle" data-label="گروه و استاد">گروه <span class="ltr" dir="ltr">{{ row.class_code }}</span> · <span dir="auto">{{ row.professor_name }}</span></td>
+    <td data-mobile="meta" data-label="دانشجو">
+      <span class="meta-line"><bdi class="ltr" dir="ltr">{{ row.submissions }}</bdi> از <bdi class="ltr" dir="ltr">{{ row.enrolled }}</bdi> دانشجو</span>
+      {% if not row.visible %}<span class="meta-line muted" dir="auto" data-hidden-summary>{{ row.hidden_summary }}</span>{% endif %}
+    </td>
+    <td data-mobile="status" data-label="نتیجه">{% if row.visible %}<bdi class="ltr" dir="ltr" data-class-average>{{ row.average }}</bdi> {{ badge(row.band_label, row.band_badge) }}{% else %}{{ badge(row.state_label, row.state_badge) }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% elif query or state_filter or department_filter %}
+  {{ empty_state('کلاسی پیدا نشد', 'عبارت جست‌وجو یا فیلترها را تغییر دهید تا ارزشیابی‌های بیشتری نمایش داده شود.') }}
+  {% else %}
+  {{ empty_state('ارزشیابی‌ای برای نمایش نیست', 'در نیم‌سال انتخاب‌شده هنوز ارزشیابی کلاسی ثبت نشده است.') }}
+  {% endif %}
+</div>

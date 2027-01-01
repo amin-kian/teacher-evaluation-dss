@@ -7,7 +7,7 @@
     const clear = form?.querySelector("[data-live-clear]");
     const progress = root.querySelector("[data-live-progress]");
     const announcer = root.querySelector("[data-live-announcer]");
-    if (!form || !results || !search) return;
+    if (!form || !results) return;
     root.dataset.liveReady = "true";
 
     let timer = null;
@@ -97,7 +97,7 @@
       event.preventDefault();
       applyFilters({ force: true });
     });
-    search.addEventListener("input", () => applyFilters({ debounce: true }));
+    search?.addEventListener("input", () => applyFilters({ debounce: true }));
     form.querySelectorAll("select, input[type=checkbox], input[type=radio]").forEach((control) => {
       control.addEventListener("change", () => applyFilters());
     });
@@ -106,7 +106,7 @@
       if (modifiedClick(event)) return;
       event.preventDefault();
       form.reset();
-      search.value = "";
+      if (search) search.value = "";
       form.querySelectorAll("select").forEach((select) => { select.selectedIndex = 0; });
       applyFilters({ force: true });
     });

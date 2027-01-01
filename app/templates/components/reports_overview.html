@@ -1,0 +1,109 @@
+{# Administrator report overview fragment. Every number comes from
+   `scoring.semester_overview` through `services/reports.py`; while nothing is
+   eligible the charts and averages are absent and only counts and reasons stay. #}
+{% from 'components/empty_state.html' import empty_state %}
+{% from 'components/badge.html' import badge %}
+{% from 'components/stat_tile.html' import stat_tile %}
+<div data-live-fragment data-page="1">
+  <p class="results-count" data-result-count>{{ overview.total_classes }} ارزشیابی در این محدوده</p>
+  <div class="result-stack">
+
+  <section class="stat-grid" aria-label="خلاصهٔ گزارش">
+    {{ stat_tile({
+      'key': 'overview_average',
+      'label': 'میانگین وزنی کل (از 4)',
+      'value': overview.average if overview.visible else '—',
+      'icon': 'circle-check',
+      'badge_label': overview.band_label if overview.visible else '',
+      'badge_variant': overview.band_badge if overview.visible else '',
+    }) }}
+    {{ stat_tile({
+      'key': 'eligible_responses',
+      'label': 'پاسخ‌های واجد شرایط',
+      'value': overview.eligible_responses,
+      'icon': 'users',
+    }) }}
+    {{ stat_tile({
+      'key': 'participation_rate',
+      'label': 'نرخ مشارکت (همهٔ ارزشیابی‌های محدوده)',
+      'value': (overview.participation_rate ~ '%') if has_evaluations else '—',
+      'icon': 'list-checks',
+    }) }}
+    {{ stat_tile({
+      'key': 'eligible_classes',
+      'label': 'کلاس‌های واجد شرایط',
+      'value': overview.eligible_classes,
+      'icon': 'presentation',
+    }) }}
+    {{ stat_tile({
+      'key': 'hidden_classes',
+      'label': 'کلاس‌های پنهان',
+      'value': overview.hidden_classes,
+      'icon': 'lock',
+    }) }}
+  </section>
+
+  {% if breakdown %}
+  <section class="card" aria-labelledby="hidden-breakdown-title" data-hidden-breakdown>
+    <h2 id="hidden-breakdown-title">دلیل پنهان‌بودن کلاس‌ها</h2>
+    <ul class="reason-breakdown">
+      {% for item in breakdown %}
+      <li data-hidden-reason="{{ item.key }}"><span class="meta-key">{{ item.label }}</span> <bdi class="ltr" dir="ltr">{{ item.count }}</bdi></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if overview.visible %}
+  <section class="card chart-card" aria-labelledby="overview-distribution-title">
+    <h2 id="overview-distribution-title">توزیع کلی پاسخ‌ها</h2>
+    <div class="chart-box"><canvas id="overview-distribution-chart" data-chart="doughnut" data-chart-payload='{{ distribution_chart|tojson }}' role="img" aria-label="نمودار دونات توزیع کلی پاسخ‌ها از ضعیف تا عالی با تعداد و درصد هر گزینه"></canvas></div>
+  </section>
+
+  {% if departments_chart %}
+  <section class="card chart-card" aria-labelledby="overview-departments-title">
+    <h2 id="overview-departments-title">میانگین هر گروه آموزشی</h2>
+    <ul class="chart-legend" aria-hidden="true">
+      <li><span class="chart-swatch" data-band="weak"></span>ضعیف</li>
+      <li><span class="chart-swatch" data-band="average"></span>متوسط</li>
+      <li><span class="chart-swatch" data-band="good"></span>خوب</li>
+      <li><span class="chart-swatch" data-band="excellent"></span>عالی</li>
+    </ul>
+    <div class="chart-box"><canvas id="overview-departments-chart" data-chart="departments" data-chart-payload='{{ departments_chart|tojson }}' role="img" aria-label="نمودار میله‌ای افقی میانگین وزنی هر گروه آموزشی روی محور 1 تا 4؛ نام گروه‌ها در راهنمای tooltip آمده است"></canvas></div>
+  </section>
+  {% endif %}
+
+  {% if weakest_chart %}
+  <section class="card chart-card" aria-labelledby="overview-weakest-title">
+    <h2 id="overview-weakest-title">ضعیف‌ترین پرسش‌ها</h2>
+    <p class="muted">پنج پرسش با کمترین میانگین در کلاس‌های واجد شرایط؛ متن کامل هر پرسش در جدول زیر آمده است.</p>
+    <ul class="chart-legend" aria-hidden="true">
+      <li><span class="chart-swatch" data-band="weak"></span>ضعیف</li>
+      <li><span class="chart-swatch" data-band="average"></span>متوسط</li>
+      <li><span class="chart-swatch" data-band="good"></span>خوب</li>
+      <li><span class="chart-swatch" data-band="excellent"></span>عالی</li>
+    </ul>
+    <div class="chart-box"><canvas id="overview-weakest-chart" data-chart="weakest" data-chart-payload='{{ weakest_chart|tojson }}' role="img" aria-label="نمودار میله‌ای افقی پنج پرسش با کمترین میانگین روی محور 1 تا 4؛ محور فقط شمارهٔ پرسش را دارد و متن کامل در جدول پرسش‌ها آمده است"></canvas></div>
+  </section>
+  {% endif %}
+
+  <section class="card" aria-labelledby="overview-questions-title">
+    <h2 id="overview-questions-title">جدول پرسش‌ها</h2>
+    <div class="table-wrap"><table data-pattern="list">
+    <thead><tr><th>پرسش</th><th>میانگین و شمار پاسخ‌ها</th></tr></thead><tbody>
+    {% for question in questions %}
+    <tr>
+      <td data-mobile="title" data-label="پرسش"><span dir="auto">{{ question.number }}. {{ question.text }}</span></td>
+      <td data-mobile="meta" data-label="میانگین و شمار پاسخ‌ها">
+        <span class="meta-line">میانگین: <bdi class="ltr" dir="ltr" data-question-average>{{ question.average if question.average is not none else '—' }}</bdi>{% if question.band_label %} {{ badge(question.band_label, question.band_badge) }}{% endif %}</span>
+        <span class="meta-line"><bdi class="ltr" dir="ltr">{{ question.count }}</bdi> پاسخ</span>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div>
+  </section>
+  {% else %}
+  {{ empty_state('هنوز نتیجه‌ای برای نمایش نیست', 'در این محدوده هیچ کلاسی واجد شرایط نمایش نیست؛ نتیجهٔ هر کلاس پس از بسته‌شدن ارزشیابی و با دست‌کم 3 پاسخ نمایش داده می‌شود. فیلتر نیم‌سال یا گروه آموزشی را تغییر دهید.') }}
+  {% endif %}
+  </div>
+</div>
